@@ -104,27 +104,9 @@ class Order extends Model
         return $stmt->fetchAll();
     }
 
-    public function allWithDetails(?string $status = null, ?string $from = null, ?string $to = null): array
-    {
-        $sql = self::DETAILS_SELECT . ' WHERE 1=1';
-        $params = [];
-        if ($status) { $sql .= ' AND o.status = ?'; $params[] = $status; }
-        if ($from) { $sql .= ' AND o.start_date >= ?'; $params[] = $from; }
-        if ($to) { $sql .= ' AND o.end_date <= ?'; $params[] = $to; }
-        $sql .= ' ORDER BY o.order_date DESC';
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
-        return $stmt->fetchAll();
-    }
-
     public function count(): int
     {
         return (int) $this->db->query('SELECT COUNT(*) FROM orders')->fetchColumn();
-    }
-
-    public function totalRevenue(): float
-    {
-        return (float) $this->db->query("SELECT COALESCE(SUM(total_cost), 0) FROM orders WHERE status IN ('confirmed', 'completed')")->fetchColumn();
     }
 
     public function statusCounts(): array
@@ -134,5 +116,146 @@ class Order extends Model
             $result[$row['status']] = (int) $row['total'];
         }
         return $result;
+    }
+
+    // ----- Admin list ---------------------------------------------------------
+
+    public const SORTS = [
+        'newest' => 'o.order_date DESC, o.id DESC',
+        'oldest' => 'o.order_date ASC, o.id ASC',
+        'start' => 'o.start_date ASC, o.id ASC',
+        'total_desc' => 'o.total_cost DESC, o.id DESC',
+    ];
+
+    /** Filters: q (order #, member, email or car), status, from, to (rental dates). */
+    public function search(array $filters, string $sort, int $limit, int $offset): array
+    {
+        [$where, $params] = $this->filterSql($filters);
+        $order = self::SORTS[$sort] ?? self::SORTS['newest'];
+        $stmt = $this->db->prepare(self::DETAILS_SELECT . " WHERE {$where} ORDER BY {$order} LIMIT ? OFFSET ?");
+        foreach ($params as $i => $value) {
+            $stmt->bindValue($i + 1, $value);
+        }
+        $stmt->bindValue(count($params) + 1, $limit, PDO::PARAM_INT);
+        $stmt->bindValue(count($params) + 2, $offset, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public function countSearch(array $filters): int
+    {
+        [$where, $params] = $this->filterSql($filters);
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM orders o JOIN users u ON u.id = o.user_id JOIN cars c ON c.id = o.car_id WHERE {$where}");
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
+    }
+
+    private function filterSql(array $f): array
+    {
+        $where = ['1=1'];
+        $params = [];
+        if (!empty($f['q'])) {
+            $q = ltrim($f['q'], '#');
+            $like = self::likeContains($f['q']);
+            $where[] = "(o.id = ? OR u.name LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!' OR c.name LIKE ? ESCAPE '!')";
+            array_push($params, ctype_digit($q) ? (int) $q : 0, $like, $like, $like);
+        }
+        if (!empty($f['status'])) {
+            $where[] = 'o.status = ?';
+            $params[] = $f['status'];
+        }
+        if (!empty($f['from'])) {
+            $where[] = 'o.start_date >= ?';
+            $params[] = $f['from'];
+        }
+        if (!empty($f['to'])) {
+            $where[] = 'o.end_date <= ?';
+            $params[] = $f['to'];
+        }
+        if (!empty($f['user_id'])) {
+            $where[] = 'o.user_id = ?';
+            $params[] = (int) $f['user_id'];
+        }
+        return [implode(' AND ', $where), $params];
+    }
+
+    /** Order ids (from the given list) that have at least one payment. */
+    public function idsWithPayment(array $orderIds): array
+    {
+        if (!$orderIds) {
+            return [];
+        }
+        $marks = implode(',', array_fill(0, count($orderIds), '?'));
+        $stmt = $this->db->prepare("SELECT DISTINCT order_id FROM payments WHERE order_id IN ({$marks})");
+        $stmt->execute(array_values($orderIds));
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    // ----- Dashboard ----------------------------------------------------------
+
+    /** Confirmed rentals happening on $date. */
+    public function countActiveOn(string $date): int
+    {
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM orders WHERE status = 'confirmed' AND start_date <= ? AND end_date > ?");
+        $stmt->execute([$date, $date]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** @return array{count:int,amount:float} orders waiting for payment */
+    public function pendingPayments(): array
+    {
+        $row = $this->db->query("SELECT COUNT(*) AS count, COALESCE(SUM(total_cost), 0) AS amount FROM orders WHERE status = 'pending'")->fetch();
+        return ['count' => (int) $row['count'], 'amount' => (float) $row['amount']];
+    }
+
+    /** Payments received between two dates for orders that were not cancelled. */
+    public function revenueBetween(string $from, string $to): float
+    {
+        $stmt = $this->db->prepare("SELECT COALESCE(SUM(p.amount), 0) FROM payments p JOIN orders o ON o.id = p.order_id
+            WHERE o.status <> 'cancelled' AND p.payment_date >= ? AND p.payment_date < ?");
+        $stmt->execute([$from, $to]);
+        return (float) $stmt->fetchColumn();
+    }
+
+    /**
+     * Orders placed and revenue received per month for the last $months months (oldest first).
+     * @return array<int,array{month:string,label:string,orders:int,revenue:float}>
+     */
+    public function monthlySeries(int $months = 6): array
+    {
+        $first = new DateTimeImmutable('first day of this month');
+        $start = $first->modify('-' . ($months - 1) . ' months')->format('Y-m-d');
+        $series = [];
+        for ($i = $months - 1; $i >= 0; $i--) {
+            $month = $first->modify("-{$i} months");
+            $series[$month->format('Y-m')] = ['month' => $month->format('Y-m'), 'label' => $month->format('M'), 'orders' => 0, 'revenue' => 0.0];
+        }
+
+        $stmt = $this->db->prepare("SELECT DATE_FORMAT(order_date, '%Y-%m') AS ym, COUNT(*) AS total FROM orders
+            WHERE status <> 'cancelled' AND order_date >= ? GROUP BY ym");
+        $stmt->execute([$start]);
+        foreach ($stmt as $row) {
+            if (isset($series[$row['ym']])) {
+                $series[$row['ym']]['orders'] = (int) $row['total'];
+            }
+        }
+
+        $stmt = $this->db->prepare("SELECT DATE_FORMAT(p.payment_date, '%Y-%m') AS ym, SUM(p.amount) AS total FROM payments p
+            JOIN orders o ON o.id = p.order_id WHERE o.status <> 'cancelled' AND p.payment_date >= ? GROUP BY ym");
+        $stmt->execute([$start]);
+        foreach ($stmt as $row) {
+            if (isset($series[$row['ym']])) {
+                $series[$row['ym']]['revenue'] = (float) $row['total'];
+            }
+        }
+        return array_values($series);
+    }
+
+    public function recent(int $limit = 5): array
+    {
+        $stmt = $this->db->prepare(self::DETAILS_SELECT . ' ORDER BY o.order_date DESC, o.id DESC LIMIT ?');
+        $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 }

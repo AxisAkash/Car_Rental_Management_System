@@ -59,14 +59,52 @@ class User extends Model
         return $stmt->execute([password_hash($password, PASSWORD_DEFAULT), $id]);
     }
 
-    public function allMembers(): array
+    public const MEMBER_SORTS = [
+        'newest' => 'created_at DESC, id DESC',
+        'name' => 'name ASC, id ASC',
+        'oldest' => 'created_at ASC, id ASC',
+    ];
+
+    /** Members for the admin list. Filters: q (name, email or phone), status (active|inactive). */
+    public function searchMembers(array $filters, string $sort, int $limit, int $offset): array
     {
-        return $this->db->query("SELECT id, name, email, phone, address, is_active, created_at FROM users WHERE role = 'member' ORDER BY created_at DESC")->fetchAll();
+        [$where, $params] = $this->memberFilterSql($filters);
+        $order = self::MEMBER_SORTS[$sort] ?? self::MEMBER_SORTS['newest'];
+        $stmt = $this->db->prepare("SELECT id, name, email, phone, address, is_active, created_at,
+                (SELECT COUNT(*) FROM orders o WHERE o.user_id = users.id) AS order_count
+            FROM users WHERE {$where} ORDER BY {$order} LIMIT ? OFFSET ?");
+        foreach ($params as $i => $value) {
+            $stmt->bindValue($i + 1, $value);
+        }
+        $stmt->bindValue(count($params) + 1, $limit, PDO::PARAM_INT);
+        $stmt->bindValue(count($params) + 2, $offset, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
     }
 
-    public function countMembers(): int
+    public function countMembers(array $filters = []): int
     {
-        return (int) $this->db->query("SELECT COUNT(*) FROM users WHERE role = 'member'")->fetchColumn();
+        [$where, $params] = $this->memberFilterSql($filters);
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM users WHERE {$where}");
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
+    }
+
+    private function memberFilterSql(array $f): array
+    {
+        $where = ["role = 'member'"];
+        $params = [];
+        if (!empty($f['q'])) {
+            $like = self::likeContains($f['q']);
+            $where[] = "(name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!' OR phone LIKE ? ESCAPE '!')";
+            array_push($params, $like, $like, $like);
+        }
+        if (($f['status'] ?? '') === 'active') {
+            $where[] = 'is_active = 1';
+        } elseif (($f['status'] ?? '') === 'inactive') {
+            $where[] = 'is_active = 0';
+        }
+        return [implode(' AND ', $where), $params];
     }
 
     /** Deactivated users cannot log in, but their orders and payments are kept. */

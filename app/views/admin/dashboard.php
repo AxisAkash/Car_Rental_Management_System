@@ -1,32 +1,58 @@
-<section class="admin-shell">
-    <div class="nv-container dashboard-layout">
-        <?php require app_path('views/admin/partials/sidebar.php'); ?>
-        <div class="admin-main">
-            <div class="dashboard-head reveal">
-                <div><p class="eyebrow">Enterprise dashboard</p><h1>Fleet intelligence.</h1><p>Manage cars, members, order history, revenue, and blog moderation from one calm admin panel.</p></div>
-                <a class="nv-btn nv-btn-primary" href="<?= url('/admin/cars/create') ?>">Add vehicle</a>
-            </div>
-            <div class="metric-grid">
-                <div class="metric-card reveal"><span>Total cars</span><strong><?= e($stats['cars']) ?></strong><small>Inventory records</small></div>
-                <div class="metric-card reveal"><span>Members</span><strong><?= e($stats['members']) ?></strong><small>Registered users</small></div>
-                <div class="metric-card reveal"><span>Orders</span><strong><?= e($stats['orders']) ?></strong><small>All rental requests</small></div>
-                <div class="metric-card reveal"><span>Revenue</span><strong><?= money($stats['revenue']) ?></strong><small>Confirmed orders</small></div>
-            </div>
-            <div class="dashboard-grid">
-                <div class="chart-card reveal"><div class="card-head"><h2>Booking status</h2><span>Live overview</span></div><canvas id="statusChart" height="145"></canvas></div>
-                <div class="chart-card reveal"><div class="card-head"><h2>Operational focus</h2><span>This week</span></div><div class="progress-list"><div><span>Fleet availability</span><strong>84%</strong><i style="--w:84%"></i></div><div><span>Payment completion</span><strong>91%</strong><i style="--w:91%"></i></div><div><span>Member satisfaction</span><strong>96%</strong><i style="--w:96%"></i></div></div></div>
-            </div>
-            <div class="section-head section-head-row reveal"><div><p class="eyebrow">Recent activity</p><h2>Latest reservations.</h2></div><a class="text-link" href="<?= url('/admin/orders') ?>">View all</a></div>
-            <div class="table-shell reveal"><table class="data-table"><thead><tr><th>Member</th><th>Car</th><th>Total</th><th>Status</th></tr></thead><tbody><?php foreach(array_slice($recentOrders,0,7) as $order): ?><tr><td><?= e($order['member_name']) ?></td><td><?= e($order['car_name']) ?></td><td><?= money($order['total_cost']) ?></td><td><span class="pill <?= $order['status']==='confirmed'?'pill-ok':($order['status']==='cancelled'?'pill-danger':'pill-warn') ?>"><?= e($order['status']) ?></span></td></tr><?php endforeach; ?><?php if(!$recentOrders): ?><tr><td colspan="4">No recent orders.</td></tr><?php endif; ?></tbody></table></div>
-        </div>
+<?php /** @var array $kpis  @var array $series  @var array $recentOrders */ ?>
+<header class="page-header">
+    <div>
+        <h1>Dashboard</h1>
+        <p><?= e(date('l, j F Y')) ?></p>
     </div>
+    <a class="btn btn--primary" href="<?= e(url('/admin/cars/create')) ?>"><?= icon('plus') ?><span>Add car</span></a>
+</header>
+
+<section class="kpi-grid" aria-label="Key figures">
+    <div class="kpi"><span class="kpi__label"><?= icon('car') ?>Fleet size</span><span class="kpi__value"><?= (int) $kpis['fleet'] ?></span><span class="kpi__note">cars listed</span></div>
+    <div class="kpi"><span class="kpi__label"><?= icon('check-circle') ?>Available today</span><span class="kpi__value"><?= (int) $kpis['availableToday'] ?></span><span class="kpi__note">not booked or in service</span></div>
+    <div class="kpi"><span class="kpi__label"><?= icon('key') ?>Active rentals</span><span class="kpi__value"><?= (int) $kpis['activeRentals'] ?></span><span class="kpi__note">confirmed, on the road today</span></div>
+    <a class="kpi" href="<?= e(url('/admin/orders?status=pending')) ?>"><span class="kpi__label"><?= icon('clock') ?>Pending payments</span><span class="kpi__value"><?= (int) $kpis['pending']['count'] ?></span><span class="kpi__note"><?= money($kpis['pending']['amount']) ?> awaiting payment</span></a>
+    <div class="kpi"><span class="kpi__label"><?= icon('banknote') ?>Revenue this month</span><span class="kpi__value"><?= money($kpis['revenueMonth']) ?></span><span class="kpi__note">payments received in <?= e(date('F')) ?></span></div>
 </section>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-new Chart(document.getElementById('statusChart'), {
-    type:'doughnut',
-    data:{labels:['Pending','Confirmed','Cancelled'], datasets:[{data:[<?= (int)$statusCounts['pending'] ?>,<?= (int)$statusCounts['confirmed'] ?>,<?= (int)$statusCounts['cancelled'] ?>], borderWidth:0, backgroundColor:['#c7a66b','#475569','#9f4747']}]},
-    options:{cutout:'72%', plugins:{legend:{position:'bottom', labels:{color:isLight?'#1f2937':'#d8d2c7', boxWidth:10, usePointStyle:true}}}}
-});
-</script>
+
+<div class="dashboard-grid">
+    <section class="card" aria-labelledby="chart-title">
+        <div class="card__header"><h2 id="chart-title">Orders and revenue, last 6 months</h2></div>
+        <div class="card__body">
+            <div class="chart-box"><canvas data-chart data-series='<?= e(json_encode($series)) ?>' role="img" aria-label="Bar chart of monthly revenue with a line for the number of orders. The same figures are in the table below."></canvas></div>
+            <div class="table-wrap chart-fallback">
+                <table class="table">
+                    <caption class="visually-hidden">Orders and revenue per month</caption>
+                    <thead><tr><th scope="col">Month</th><th scope="col">Orders</th><th scope="col">Revenue</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($series as $month): ?>
+                            <tr><td><?= e(date('F Y', strtotime($month['month'] . '-01'))) ?></td><td class="num"><?= (int) $month['orders'] ?></td><td class="num"><?= money($month['revenue']) ?></td></tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="recent-title">
+        <div class="card__header"><h2 id="recent-title">Latest orders</h2><a class="text-sm" href="<?= e(url('/admin/orders')) ?>">All orders</a></div>
+        <?php if (!$recentOrders): ?>
+            <div class="card__body"><p class="muted">No orders yet.</p></div>
+        <?php else: ?>
+            <div class="table-wrap table-wrap--flush">
+                <table class="table table--stack">
+                    <thead><tr><th scope="col">Order</th><th scope="col">Car</th><th scope="col">Status</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($recentOrders as $order): ?>
+                            <tr>
+                                <td data-label="Order"><a href="<?= e(url('/admin/orders/' . $order['id'])) ?>">#<?= (int) $order['id'] ?></a><span class="cell-sub"><?= e($order['member_name']) ?></span></td>
+                                <td data-label="Car"><?= e($order['car_name']) ?><span class="cell-sub"><?= money($order['total_cost']) ?></span></td>
+                                <td data-label="Status"><?php partial('status-badge', ['status' => $order['status']]); ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
+</div>

@@ -1,26 +1,39 @@
 <?php
 class AdminController extends Controller
 {
+    private const PER_PAGE = 15;
+
     private function gate(): void
     {
         Auth::requireRole('admin');
     }
 
+    private function render(string $view, array $data): void
+    {
+        $data['scripts'] = $data['scripts'] ?? ['admin'];
+        $this->view($view, $data, 'layouts/admin');
+    }
+
     public function dashboard(): void
     {
         $this->gate();
-        $orderModel = new Order();
-        $this->view('admin/dashboard', [
-            'title' => 'Admin Dashboard',
-            'stats' => [
-                'cars' => (new Car())->count(),
-                'members' => (new User())->countMembers(),
-                'orders' => $orderModel->count(),
-                'blogs' => (new Blog())->count(),
-                'revenue' => $orderModel->totalRevenue(),
+        $orders = new Order();
+        $cars = new Car();
+        $today = date('Y-m-d');
+        $monthStart = date('Y-m-01');
+
+        $this->render('admin/dashboard', [
+            'title' => 'Dashboard',
+            'kpis' => [
+                'fleet' => $cars->count(),
+                'availableToday' => $cars->countAvailableOn($today),
+                'activeRentals' => $orders->countActiveOn($today),
+                'pending' => $orders->pendingPayments(),
+                'revenueMonth' => $orders->revenueBetween($monthStart, date('Y-m-d', strtotime($monthStart . ' +1 month'))),
             ],
-            'statusCounts' => $orderModel->statusCounts(),
-            'recentOrders' => $orderModel->allWithDetails(null, null, null),
+            'series' => $orders->monthlySeries(6),
+            'scripts' => ['chart', 'admin'],
+            'recentOrders' => $orders->recent(6),
         ]);
     }
 
@@ -29,13 +42,28 @@ class AdminController extends Controller
     public function cars(): void
     {
         $this->gate();
-        $this->view('admin/cars/index', ['title' => 'Manage Cars', 'cars' => (new Car())->all()]);
+        $filters = [
+            'q' => mb_substr(Request::query('q'), 0, 80),
+            'type' => in_array(Request::query('type'), Car::TYPES, true) ? Request::query('type') : '',
+            'status' => in_array(Request::query('status'), Car::STATUSES, true) ? Request::query('status') : '',
+        ];
+        $sort = in_array(Request::query('sort'), ['name', 'price_asc', 'price_desc', 'newest', 'popular'], true) ? Request::query('sort') : 'newest';
+        $carModel = new Car();
+        $pager = Paginator::fromRequest($carModel->countSearch($filters), self::PER_PAGE);
+
+        $this->render('admin/cars/index', [
+            'title' => 'Cars',
+            'cars' => $carModel->search($filters, $sort, $pager->perPage, $pager->offset()),
+            'pager' => $pager,
+            'filters' => $filters,
+            'sort' => $sort,
+        ]);
     }
 
     public function createCar(): void
     {
         $this->gate();
-        $this->view('admin/cars/form', ['title' => 'Add Car', 'car' => null, 'errors' => [], 'action' => url('/admin/cars/store')]);
+        $this->render('admin/cars/form', ['title' => 'Add car', 'car' => null, 'errors' => [], 'action' => url('/admin/cars/store')]);
     }
 
     public function storeCar(): void
@@ -44,12 +72,13 @@ class AdminController extends Controller
         Csrf::requireValid();
         [$data, $errors, $image] = $this->validateCar(true);
         if ($errors) {
-            $this->view('admin/cars/form', ['title' => 'Add Car', 'car' => $data, 'errors' => $errors, 'action' => url('/admin/cars/store')]);
+            http_response_code(422);
+            $this->render('admin/cars/form', ['title' => 'Add car', 'car' => $data, 'errors' => $errors, 'action' => url('/admin/cars/store')]);
             return;
         }
         $data['image_path'] = Upload::store($image, 'cars');
         (new Car())->create($data);
-        Session::flash('success', 'Car added.');
+        Session::flash('success', $data['name'] . ' was added to the fleet.');
         redirect('/admin/cars');
     }
 
@@ -57,19 +86,19 @@ class AdminController extends Controller
     {
         $this->gate();
         $car = $this->findCarOr404($id);
-        $this->view('admin/cars/form', ['title' => 'Edit Car', 'car' => $car, 'errors' => [], 'action' => url('/admin/cars/' . $car['id'] . '/update')]);
+        $this->render('admin/cars/form', ['title' => 'Edit ' . $car['name'], 'car' => $car, 'errors' => [], 'action' => url('/admin/cars/' . $car['id'] . '/update')]);
     }
 
     public function updateCar(string $id): void
     {
         $this->gate();
         Csrf::requireValid();
-        $carModel = new Car();
         $current = $this->findCarOr404($id);
 
         [$data, $errors, $image] = $this->validateCar(false);
         if ($errors) {
-            $this->view('admin/cars/form', ['title' => 'Edit Car', 'car' => array_merge($current, $data), 'errors' => $errors, 'action' => url('/admin/cars/' . $current['id'] . '/update')]);
+            http_response_code(422);
+            $this->render('admin/cars/form', ['title' => 'Edit ' . $current['name'], 'car' => array_merge($current, $data), 'errors' => $errors, 'action' => url('/admin/cars/' . $current['id'] . '/update')]);
             return;
         }
 
@@ -78,11 +107,11 @@ class AdminController extends Controller
         if ($image) {
             $data['image_path'] = Upload::store($image, 'cars');
         }
-        $carModel->update((int) $current['id'], $data);
+        (new Car())->update((int) $current['id'], $data);
         if ($image) {
             Upload::delete($current['image_path']);
         }
-        Session::flash('success', 'Car updated.');
+        Session::flash('success', 'Changes to ' . $data['name'] . ' were saved.');
         redirect('/admin/cars');
     }
 
@@ -94,12 +123,12 @@ class AdminController extends Controller
         $carModel = new Car();
         $car = $this->findCarOr404($id);
         if ($carModel->hasOrders((int) $car['id'])) {
-            Session::flash('error', 'This car has bookings, so it cannot be deleted. Mark it unavailable instead.');
+            Session::flash('error', $car['name'] . ' has bookings, so it cannot be deleted. Mark it unavailable instead.');
             redirect('/admin/cars');
         }
         $carModel->delete((int) $car['id']);
         Upload::delete($car['image_path']);
-        Session::flash('success', 'Car deleted.');
+        Session::flash('success', $car['name'] . ' was deleted.');
         redirect('/admin/cars');
     }
 
@@ -145,7 +174,21 @@ class AdminController extends Controller
     public function members(): void
     {
         $this->gate();
-        $this->view('admin/members/index', ['title' => 'Manage Members', 'members' => (new User())->allMembers()]);
+        $filters = [
+            'q' => mb_substr(Request::query('q'), 0, 80),
+            'status' => in_array(Request::query('status'), ['active', 'inactive'], true) ? Request::query('status') : '',
+        ];
+        $sort = array_key_exists(Request::query('sort'), User::MEMBER_SORTS) ? Request::query('sort') : 'newest';
+        $users = new User();
+        $pager = Paginator::fromRequest($users->countMembers($filters), self::PER_PAGE);
+
+        $this->render('admin/members/index', [
+            'title' => 'Members',
+            'members' => $users->searchMembers($filters, $sort, $pager->perPage, $pager->offset()),
+            'pager' => $pager,
+            'filters' => $filters,
+            'sort' => $sort,
+        ]);
     }
 
     /** Members are deactivated, not deleted, so their orders and payments stay on record. */
@@ -180,6 +223,41 @@ class AdminController extends Controller
             $this->json(['success' => true, 'message' => $message, 'active' => $active]);
         }
         Session::flash('success', $message);
+        redirect_back('/admin/members');
+    }
+
+    /** Admins are created here by another admin (or with database/create-admin.php), never by public sign-up. */
+    public function createAdmin(): void
+    {
+        $this->gate();
+        $this->render('admin/members/create-admin', ['title' => 'Add an admin', 'errors' => [], 'old' => []]);
+    }
+
+    public function storeAdmin(): void
+    {
+        $this->gate();
+        Csrf::requireValid();
+        Auth::denyInDemo('/admin/members');
+
+        $data = [
+            'name' => trim(Request::input('name')),
+            'email' => strtolower(trim(Request::input('email'))),
+            'phone' => trim(Request::input('phone')),
+            'address' => trim(Request::input('address', BRAND_ADDRESS)),
+            'password' => Request::input('password'),
+        ];
+        $users = new User();
+        $validator = (new Validator())->userDetails($data)->password('password', $data['password']);
+        if ($data['email'] !== '' && $users->findByEmail($data['email'])) {
+            $validator->errors['email'] ??= 'A user with this email already exists.';
+        }
+        if (!$validator->passes()) {
+            http_response_code(422);
+            $this->render('admin/members/create-admin', ['title' => 'Add an admin', 'errors' => $validator->errors, 'old' => $data]);
+            return;
+        }
+        $users->createAdmin($data);
+        Session::flash('success', $data['name'] . ' is now an admin.');
         redirect('/admin/members');
     }
 
@@ -188,28 +266,49 @@ class AdminController extends Controller
     public function orders(): void
     {
         $this->gate();
-        $status = Request::query('status');
-        $from = Request::query('from');
-        $to = Request::query('to');
-        if (!in_array($status, Order::STATUSES, true)) {
-            $status = null;
-        }
-        $from = Validator::parseDate($from) ? $from : null;
-        $to = Validator::parseDate($to) ? $to : null;
+        $filters = [
+            'q' => mb_substr(Request::query('q'), 0, 80),
+            'status' => in_array(Request::query('status'), Order::STATUSES, true) ? Request::query('status') : '',
+            'from' => Validator::parseDate(Request::query('from')) ? Request::query('from') : '',
+            'to' => Validator::parseDate(Request::query('to')) ? Request::query('to') : '',
+            'user_id' => ctype_digit(Request::query('member')) ? Request::query('member') : '',
+        ];
+        $sort = array_key_exists(Request::query('sort'), Order::SORTS) ? Request::query('sort') : 'newest';
+        $orderModel = new Order();
+        $pager = Paginator::fromRequest($orderModel->countSearch($filters), self::PER_PAGE);
+        $orders = $orderModel->search($filters, $sort, $pager->perPage, $pager->offset());
 
-        $orders = (new Order())->allWithDetails($status, $from, $to);
-        $payments = new Payment();
+        // One query for all payment flags instead of one per row.
+        $paid = $orderModel->idsWithPayment(array_map(fn ($o) => (int) $o['id'], $orders));
         foreach ($orders as &$order) {
-            $order['next_statuses'] = OrderStatusPolicy::nextStatuses($order['status'], $payments->existsForOrder((int) $order['id']));
+            $order['next_statuses'] = OrderStatusPolicy::nextStatuses($order['status'], in_array((int) $order['id'], $paid, true));
         }
         unset($order);
 
-        $this->view('admin/orders/index', [
-            'title' => 'Order History',
+        $this->render('admin/orders/index', [
+            'title' => 'Orders',
             'orders' => $orders,
-            'status' => $status,
-            'from' => $from,
-            'to' => $to,
+            'pager' => $pager,
+            'filters' => $filters,
+            'sort' => $sort,
+        ]);
+    }
+
+    public function showOrder(string $id): void
+    {
+        $this->gate();
+        $orderModel = new Order();
+        $order = $orderModel->findWithDetails((int) $id);
+        if (!$order) {
+            $this->abort(404, 'That order does not exist.');
+        }
+        $payments = (new Payment())->forOrder((int) $order['id']);
+        $this->render('admin/orders/show', [
+            'title' => 'Order #' . $order['id'],
+            'order' => $order,
+            'payments' => $payments,
+            'history' => $orderModel->history((int) $order['id']),
+            'nextStatuses' => OrderStatusPolicy::nextStatuses($order['status'], $payments !== []),
         ]);
     }
 
@@ -239,11 +338,14 @@ class AdminController extends Controller
         }
 
         $orders->addHistory((int) $order['id'], $order['status'], $to, Auth::id(), 'Changed by admin');
+        $next = OrderStatusPolicy::nextStatuses($to, $hasPayment);
         $this->json([
             'success' => true,
             'message' => 'Order #' . $order['id'] . ' is now ' . strtolower(OrderStatusPolicy::label($to)) . '.',
             'status' => $to,
-            'next' => OrderStatusPolicy::nextStatuses($to, $hasPayment),
+            'label' => OrderStatusPolicy::label($to),
+            'next' => array_map(fn ($s) => ['value' => $s, 'label' => OrderStatusPolicy::label($s)], $next),
+            'badge' => View::capture('partials/status-badge', ['status' => $to]),
         ]);
     }
 }
