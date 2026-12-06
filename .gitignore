@@ -1,0 +1,31 @@
+# Local configuration (real credentials live here, never in git)
+app/config/config.local.php
+.env
+
+# User uploads: keep the folders, ignore the files
+public/uploads/**
+!public/uploads/.htaccess
+!public/uploads/cars/
+!public/uploads/profiles/
+!public/uploads/cars/.gitkeep
+!public/uploads/profiles/.gitkeep
+
+# Logs and runtime files
+storage/logs/*
+!storage/logs/.gitkeep
+*.log
+
+# Dev tooling
+vendor/
+.phpunit.cache/
+.phpunit.result.cache
+composer.phar
+node_modules/
+
+# Editors and OS files
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
