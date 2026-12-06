@@ -61,7 +61,7 @@ class User extends Model
 
     public function allMembers(): array
     {
-        return $this->db->query("SELECT id, name, email, phone, address, created_at FROM users WHERE role = 'member' ORDER BY created_at DESC")->fetchAll();
+        return $this->db->query("SELECT id, name, email, phone, address, is_active, created_at FROM users WHERE role = 'member' ORDER BY created_at DESC")->fetchAll();
     }
 
     public function countMembers(): int
@@ -69,21 +69,25 @@ class User extends Model
         return (int) $this->db->query("SELECT COUNT(*) FROM users WHERE role = 'member'")->fetchColumn();
     }
 
-    public function deleteMember(int $id): bool
+    /** Deactivated users cannot log in, but their orders and payments are kept. */
+    public function setActive(int $id, bool $active): bool
     {
-        $stmt = $this->db->prepare("DELETE FROM users WHERE id = ? AND role = 'member'");
-        return $stmt->execute([$id]);
+        $stmt = $this->db->prepare("UPDATE users SET is_active = ? WHERE id = ? AND role = 'member'");
+        $stmt->execute([$active ? 1 : 0, $id]);
+        return $stmt->rowCount() === 1;
     }
 
     public function storeRememberToken(int $userId, string $hash, int $days): void
     {
+        // Housekeeping: expired tokens are useless, so remove them whenever a new one is issued.
+        $this->db->prepare('DELETE FROM remember_tokens WHERE expires_at < ?')->execute([date('Y-m-d H:i:s')]);
         $stmt = $this->db->prepare('INSERT INTO remember_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)');
         $stmt->execute([$userId, $hash, date('Y-m-d H:i:s', time() + 86400 * $days)]);
     }
 
     public function findByRememberHash(string $hash): ?array
     {
-        $stmt = $this->db->prepare('SELECT u.* FROM remember_tokens rt JOIN users u ON u.id = rt.user_id WHERE rt.token_hash = ? AND rt.expires_at > ? LIMIT 1');
+        $stmt = $this->db->prepare('SELECT u.* FROM remember_tokens rt JOIN users u ON u.id = rt.user_id WHERE rt.token_hash = ? AND rt.expires_at > ? AND u.is_active = 1 LIMIT 1');
         $stmt->execute([$hash, date('Y-m-d H:i:s')]);
         return $stmt->fetch() ?: null;
     }
@@ -92,5 +96,11 @@ class User extends Model
     {
         $stmt = $this->db->prepare('DELETE FROM remember_tokens WHERE token_hash = ?');
         $stmt->execute([$hash]);
+    }
+
+    /** Log out every "remember me" device, e.g. after a password change or deactivation. */
+    public function deleteAllRememberTokens(int $userId): void
+    {
+        $this->db->prepare('DELETE FROM remember_tokens WHERE user_id = ?')->execute([$userId]);
     }
 }

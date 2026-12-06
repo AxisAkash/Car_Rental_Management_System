@@ -21,26 +21,10 @@ class AuthController extends Controller
         ];
         $old = array_diff_key($data, ['password' => 1, 'password_confirmation' => 1]);
 
-        $validator = new Validator();
-        $validator
-            ->required('name', $data['name'], 'Full name')
-            ->required('email', $data['email'], 'Email')
-            ->email('email', $data['email'])
-            ->required('password', $data['password'], 'Password')
-            ->min('password', $data['password'], 8, 'Password')
-            ->required('password_confirmation', $data['password_confirmation'], 'Confirm password')
-            ->required('address', $data['address'], 'Address')
-            ->required('phone', $data['phone'], 'Phone');
-
-        if ($data['password'] !== '' && !preg_match('/^(?=.*[A-Za-z])(?=.*\d).{8,}$/', $data['password'])) {
-            $validator->errors['password'] = 'Password must be at least 8 characters and include both letters and numbers.';
-        }
-        if ($data['password'] !== $data['password_confirmation']) {
-            $validator->errors['password_confirmation'] = 'Password confirmation does not match.';
-        }
-        if ($data['phone'] !== '' && !preg_match('/^[0-9+\-\s]{7,35}$/', $data['phone'])) {
-            $validator->errors['phone'] = 'Phone number may contain only numbers, spaces, + and - signs.';
-        }
+        $validator = (new Validator())
+            ->userDetails($data)
+            ->password('password', $data['password'])
+            ->matches('password_confirmation', $data['password_confirmation'], $data['password'], 'The two passwords do not match.');
 
         $userModel = new User();
         if ($data['email'] !== '' && $userModel->findByEmail($data['email'])) {
@@ -115,6 +99,12 @@ class AuthController extends Controller
             return;
         }
 
+        if (!(int) $user['is_active']) {
+            $errors['email'] = 'This account has been deactivated. Please contact us if you think this is a mistake.';
+            $this->view('auth/login', ['title' => 'Log in', 'errors' => $errors, 'old' => ['email' => $email]]);
+            return;
+        }
+
         $attempts->clear($email, $ip);
         Auth::login($user, $remember);
         Session::flash('success', 'Welcome back, ' . $user['name'] . '.');
@@ -131,7 +121,7 @@ class AuthController extends Controller
 
         $email = Request::input('account') === 'admin' ? DEMO_ADMIN_EMAIL : DEMO_MEMBER_EMAIL;
         $user = (new User())->findByEmail($email);
-        if (!$user) {
+        if (!$user || !(int) $user['is_active']) {
             Session::flash('error', 'The demo account is not set up yet. Run database/seed.sql first.');
             redirect('/login');
         }

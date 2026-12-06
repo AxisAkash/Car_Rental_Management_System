@@ -7,9 +7,39 @@ class Auth
     private const REMEMBER_COOKIE = 'remember_token';
     private const REMEMBER_DAYS = 30;
 
+    private static ?array $user = null;
+
     public static function check(): bool
     {
         return Session::has('user_id');
+    }
+
+    /**
+     * Re-read the signed-in user once per request. Logs out accounts that were
+     * deactivated (or deleted) since they logged in, and keeps name and role fresh.
+     */
+    public static function refresh(): void
+    {
+        if (!self::check()) {
+            return;
+        }
+        $user = (new User())->find(self::id());
+        if (!$user || !(int) $user['is_active']) {
+            self::logout();
+            Session::start();
+            session_regenerate_id(true);
+            Session::flash('error', 'Your account is no longer active. Please contact us if you think this is a mistake.');
+            return;
+        }
+        Session::set('name', $user['name']);
+        Session::set('role', $user['role']);
+        self::$user = $user;
+    }
+
+    /** The signed-in user's row (after refresh()), or null for guests. */
+    public static function user(): ?array
+    {
+        return self::$user;
     }
 
     public static function id(): ?int
@@ -55,6 +85,7 @@ class Auth
         Session::set('name', $user['name']);
         Session::set('role', $user['role']);
         Session::set('is_demo', self::isDemoAccount($user['email']));
+        self::$user = $user;
 
         if ($remember) {
             self::issueRememberToken((int) $user['id']);
@@ -97,7 +128,9 @@ class Auth
             if (Request::wantsJson()) {
                 throw new HttpException(401, 'Your session has expired. Please log in again.');
             }
-            Session::flash('error', 'Please log in first.');
+            if (!Session::hasFlash('error')) {
+                Session::flash('error', 'Please log in first.');
+            }
             redirect('/login');
         }
     }

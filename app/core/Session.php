@@ -41,6 +41,11 @@ class Session
         $_SESSION['flash'][$key] = $message;
     }
 
+    public static function hasFlash(string $key): bool
+    {
+        return isset($_SESSION['flash'][$key]);
+    }
+
     public static function pullFlash(string $key): ?string
     {
         if (!isset($_SESSION['flash'][$key])) {

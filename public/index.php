@@ -8,6 +8,7 @@ ErrorHandler::register();
 
 Session::start();
 Auth::attemptRememberLogin();
+Auth::refresh();
 
 $router = new Router();
 require app_path('config/routes.php');
