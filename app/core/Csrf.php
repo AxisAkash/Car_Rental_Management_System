@@ -1,4 +1,7 @@
 <?php
+/**
+ * Synchronizer-token CSRF protection for every POST request.
+ */
 class Csrf
 {
     public static function token(): string
@@ -16,20 +19,19 @@ class Csrf
 
     public static function verify(?string $token): bool
     {
-        return is_string($token) && hash_equals(Session::get('_csrf_token', ''), $token);
+        return is_string($token) && hash_equals((string) Session::get('_csrf_token', ''), $token);
     }
 
     public static function requireValid(): void
     {
-        if (!self::verify($_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
-            http_response_code(419);
-            if (str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
-                header('Content-Type: application/json');
-                echo json_encode(['success' => false, 'message' => 'Invalid CSRF token. Refresh the page and try again.']);
-                exit;
-            }
-            Session::flash('error', 'Security token expired. Please try again.');
-            redirect('/');
+        $token = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+        if (self::verify(is_string($token) ? $token : null)) {
+            return;
         }
+        if (Request::wantsJson()) {
+            throw new HttpException(419, 'Your session expired. Refresh the page and try again.');
+        }
+        Session::flash('error', 'Your session expired. Please try again.');
+        redirect_back();
     }
 }

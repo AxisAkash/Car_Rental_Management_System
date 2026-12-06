@@ -1,4 +1,7 @@
 <?php
+/**
+ * Maps "METHOD /path/{param}" to a controller action.
+ */
 class Router
 {
     private array $routes = [];
@@ -15,41 +18,37 @@ class Router
 
     private function add(string $method, string $path, array $handler): void
     {
+        $pattern = preg_replace('#\{([a-zA-Z_][a-zA-Z0-9_]*)\}#', '(?P<$1>[^/]+)', '/' . trim($path, '/'));
         $this->routes[] = [
-            'method' => strtoupper($method),
-            'path' => '/' . trim($path, '/'),
+            'method' => $method,
+            'pattern' => '#^' . $pattern . '$#',
             'handler' => $handler,
         ];
     }
 
-    public function dispatch(string $method, string $uri): void
+    public function dispatch(string $method): void
     {
-        $path = parse_url($uri, PHP_URL_PATH) ?: '/';
-        $basePath = parse_url(BASE_URL, PHP_URL_PATH) ?: '';
-        if ($basePath && str_starts_with($path, rtrim($basePath, '/'))) {
-            $path = substr($path, strlen(rtrim($basePath, '/'))) ?: '/';
-        }
-        $path = '/' . trim($path, '/');
-        if ($path === '//') {
-            $path = '/';
-        }
+        $path = Request::path();
+        $method = strtoupper($method) === 'HEAD' ? 'GET' : strtoupper($method);
+        $pathMatched = false;
 
         foreach ($this->routes as $route) {
-            if ($route['method'] !== strtoupper($method)) {
+            if (!preg_match($route['pattern'], $path, $matches)) {
                 continue;
             }
-            $pattern = preg_replace('#\{([a-zA-Z_][a-zA-Z0-9_]*)\}#', '(?P<$1>[^/]+)', $route['path']);
-            $pattern = '#^' . $pattern . '$#';
-            if (preg_match($pattern, $path, $matches)) {
-                $params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
-                [$controllerClass, $action] = $route['handler'];
-                $controller = new $controllerClass();
-                call_user_func_array([$controller, $action], array_values($params));
-                return;
+            $pathMatched = true;
+            if ($route['method'] !== $method) {
+                continue;
             }
+            $params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
+            [$controllerClass, $action] = $route['handler'];
+            (new $controllerClass())->$action(...array_values($params));
+            return;
         }
 
-        http_response_code(404);
-        (new Controller())->view('errors/404', ['title' => 'Page not found']);
+        if ($pathMatched) {
+            throw new HttpException(405, 'That action is not allowed here.');
+        }
+        throw new HttpException(404);
     }
 }

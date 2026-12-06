@@ -19,9 +19,7 @@ class CarController extends Controller
     {
         $car = (new Car())->find((int)$id);
         if (!$car) {
-            http_response_code(404);
-            $this->view('errors/404', ['title' => 'Car not found']);
-            return;
+            $this->abort(404, 'That car is no longer in our fleet.');
         }
         $this->view('cars/show', ['title' => $car['name'], 'car' => $car]);
     }

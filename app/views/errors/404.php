@@ -1,7 +1,14 @@
-<section class="container">
-    <div class="card" style="text-align:center;padding:60px 20px">
-        <h1>404</h1>
-        <p class="muted">The page you requested was not found.</p>
-        <a href="<?= url('/') ?>" class="btn btn-primary">Back to Home</a>
+<section class="nv-section invoice-section">
+    <div class="nv-container">
+        <div class="success-card">
+            <p class="eyebrow">Error 404</p>
+            <h1>Page not found</h1>
+            <p><?= e($message ?? '') ?></p>
+            <?php if (!empty($debug)): ?><pre class="error-debug"><?= e($debug) ?></pre><?php endif; ?>
+            <div class="action-row center-actions">
+                <a class="nv-btn nv-btn-primary" href="<?= url('/') ?>">Back to home</a>
+                <a class="nv-btn nv-btn-secondary" href="<?= url('/cars') ?>">Browse cars</a>
+            </div>
+        </div>
     </div>
 </section>

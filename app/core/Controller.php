@@ -1,30 +1,30 @@
 <?php
+/**
+ * Base controller with helpers for rendering views and JSON.
+ */
 class Controller
 {
     protected function view(string $view, array $data = [], string $layout = 'layouts/main'): void
     {
-        extract($data, EXTR_SKIP);
-        $viewFile = app_path('views/' . $view . '.php');
-        if (!file_exists($viewFile)) {
-            throw new RuntimeException("View not found: {$view}");
-        }
-        ob_start();
-        require $viewFile;
-        $content = ob_get_clean();
-        require app_path('views/' . $layout . '.php');
+        View::render($view, $data, $layout);
     }
 
-    protected function json(array $payload, int $status = 200): void
+    protected function json(array $payload, int $status = 200): never
     {
         http_response_code($status);
-        header('Content-Type: application/json');
+        header('Content-Type: application/json; charset=utf-8');
         echo json_encode($payload);
         exit;
     }
 
     protected function isAjax(): bool
     {
-        return strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest'
-            || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
+        return Request::wantsJson();
+    }
+
+    /** Stop the request with an error page, e.g. $this->abort(404). */
+    protected function abort(int $status, string $message = ''): never
+    {
+        throw new HttpException($status, $message);
     }
 }

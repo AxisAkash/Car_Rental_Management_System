@@ -1,21 +1,14 @@
 <?php
-require_once __DIR__ . '/../app/config/config.php';
-require_once app_path('config/database.php');
+/**
+ * Front controller: every request that is not a real file ends up here.
+ */
+require dirname(__DIR__) . '/app/bootstrap.php';
 
-spl_autoload_register(function (string $class): void {
-    $directories = ['core', 'models', 'controllers'];
-    foreach ($directories as $dir) {
-        $file = app_path($dir . '/' . $class . '.php');
-        if (file_exists($file)) {
-            require_once $file;
-            return;
-        }
-    }
-});
+ErrorHandler::register();
 
 Session::start();
 Auth::attemptRememberLogin();
 
 $router = new Router();
 require app_path('config/routes.php');
-$router->dispatch($_SERVER['REQUEST_METHOD'], $_SERVER['REQUEST_URI']);
+$router->dispatch($_SERVER['REQUEST_METHOD'] ?? 'GET');
