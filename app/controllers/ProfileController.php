@@ -4,7 +4,8 @@ class ProfileController extends Controller
     public function index(): void
     {
         Auth::requireLogin();
-        $this->render(Auth::user() ?? (new User())->find(Auth::id()));
+        $tab = in_array(Request::query('tab'), ['details', 'security', 'bookings'], true) ? Request::query('tab') : (Auth::isMember() ? 'bookings' : 'details');
+        $this->render(Auth::user() ?? (new User())->find(Auth::id()), [], [], $tab);
     }
 
     private function render(array $user, array $errors = [], array $passwordErrors = [], string $tab = 'details'): void

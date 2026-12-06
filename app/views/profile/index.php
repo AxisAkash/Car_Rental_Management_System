@@ -1,47 +1,103 @@
-<section class="page-hero compact-page-hero">
-    <div class="nv-container reveal">
-        <p class="eyebrow">Account</p>
-        <h1>Profile and rental history.</h1>
-        <p>Manage personal information, profile image, security, and member rental records.</p>
+<?php
+/** @var array $user  @var array $history  @var array $errors  @var array $passwordErrors  @var string $activeTab */
+$tabs = ['details' => ['user', 'Profile'], 'security' => ['lock', 'Password']];
+if (Auth::isMember()) {
+    $tabs = ['bookings' => ['calendar', 'My bookings']] + $tabs;
+}
+if ($errors) { $activeTab = 'details'; }
+if ($passwordErrors) { $activeTab = 'security'; }
+?>
+<div class="container app-main">
+    <div class="profile-head">
+        <span class="avatar avatar--lg" aria-hidden="true">
+            <?php if (!empty($user['profile_picture'])): ?><img src="<?= e(image_url($user['profile_picture'])) ?>" alt=""><?php else: ?><?= e(initials($user['name'])) ?><?php endif; ?>
+        </span>
+        <div>
+            <h1>My account</h1>
+            <p><?= e($user['name']) ?> · <?= e($user['email']) ?></p>
+        </div>
     </div>
-</section>
 
-<section class="nv-section section-tight">
-    <div class="nv-container profile-grid">
-        <form class="form-card reveal" method="POST" action="<?= url('/profile/update') ?>" enctype="multipart/form-data">
-            <?= Csrf::field() ?>
-            <div class="profile-head">
-                <img class="avatar" src="<?= image_url($user['profile_picture'] ?? null, 'assets/images/avatar-1.svg') ?>" alt="Profile">
-                <div><h2><?= e($user['name']) ?></h2><p><?= e(ucfirst($user['role'])) ?> account</p></div>
-            </div>
-            <div class="form-grid-2">
-                <div class="form-group"><label class="label">Name</label><input class="input" name="name" value="<?= e($user['name']) ?>"><?php if(isset($errors['name'])): ?><small class="error-text"><?= e($errors['name']) ?></small><?php endif; ?></div>
-                <div class="form-group"><label class="label">Email</label><input class="input" type="email" name="email" value="<?= e($user['email']) ?>"><?php if(isset($errors['email'])): ?><small class="error-text"><?= e($errors['email']) ?></small><?php endif; ?></div>
-                <div class="form-group"><label class="label">Phone</label><input class="input" name="phone" value="<?= e($user['phone']) ?>"><?php if(isset($errors['phone'])): ?><small class="error-text"><?= e($errors['phone']) ?></small><?php endif; ?></div>
-                <div class="form-group"><label class="label">Profile picture</label><input class="input" type="file" name="profile_picture" accept="image/png,image/jpeg"><?php if(isset($errors['profile_picture'])): ?><small class="error-text"><?= e($errors['profile_picture']) ?></small><?php endif; ?></div>
-            </div>
-            <div class="form-group"><label class="label">Address</label><textarea class="textarea" name="address"><?= e($user['address']) ?></textarea><?php if(isset($errors['address'])): ?><small class="error-text"><?= e($errors['address']) ?></small><?php endif; ?></div>
-            <button class="nv-btn nv-btn-primary" type="submit">Save profile</button>
-        </form>
-
-        <form class="form-card reveal" method="POST" action="<?= url('/profile/password') ?>">
-            <?= Csrf::field() ?>
-            <h2>Security</h2>
-            <p class="muted-large">Change password using your current password for account protection.</p>
-            <div class="form-group"><label class="label">Current password</label><input class="input" type="password" name="current_password"><?php if(isset($passwordErrors['current_password'])): ?><small class="error-text"><?= e($passwordErrors['current_password']) ?></small><?php endif; ?></div>
-            <div class="form-group"><label class="label">New password</label><input class="input" type="password" name="new_password"><?php if(isset($passwordErrors['new_password'])): ?><small class="error-text"><?= e($passwordErrors['new_password']) ?></small><?php endif; ?></div>
-            <div class="form-group"><label class="label">Confirm password</label><input class="input" type="password" name="new_password_confirmation"><?php if(isset($passwordErrors['new_password_confirmation'])): ?><small class="error-text"><?= e($passwordErrors['new_password_confirmation']) ?></small><?php endif; ?></div>
-            <button class="nv-btn nv-btn-secondary" type="submit">Update password</button>
-        </form>
+    <div class="tabs" role="tablist" aria-label="Account sections" data-tabs>
+        <?php foreach ($tabs as $key => [$iconName, $label]): ?>
+            <a class="tabs__tab" role="tab" id="tab-<?= $key ?>" href="<?= e(url('/profile?tab=' . $key)) ?>" aria-controls="panel-<?= $key ?>" aria-selected="<?= $activeTab === $key ? 'true' : 'false' ?>" data-tab="<?= $key ?>"><?= icon($iconName) ?><?= e($label) ?></a>
+        <?php endforeach; ?>
     </div>
 
     <?php if (Auth::isMember()): ?>
-    <div class="nv-container">
-        <div class="section-head section-head-row reveal"><div><p class="eyebrow">Rental history</p><h2>Your reservations.</h2></div><a class="text-link" href="<?= url('/cars') ?>">Book another car</a></div>
-        <div class="table-shell reveal"><table class="data-table"><thead><tr><th>Car</th><th>Dates</th><th>Total</th><th>Status</th><th>Payment</th></tr></thead><tbody>
-            <?php foreach($history as $order): ?><tr><td><strong><?= e($order['car_name']) ?></strong><span><?= e($order['car_model']) ?></span></td><td><?= e($order['start_date']) ?> → <?= e($order['end_date']) ?></td><td><?= money($order['total_cost']) ?></td><td><span class="pill <?= $order['status']==='confirmed'?'pill-ok':($order['status']==='cancelled'?'pill-danger':'pill-warn') ?>"><?= e($order['status']) ?></span></td><td><?= e($order['payment_method'] ?? '-') ?></td></tr><?php endforeach; ?>
-            <?php if(!$history): ?><tr><td colspan="5">No rental history yet.</td></tr><?php endif; ?>
-        </tbody></table></div>
-    </div>
+    <section role="tabpanel" id="panel-bookings" aria-labelledby="tab-bookings" class="stack">
+        <h2 class="visually-hidden">My bookings</h2>
+        <?php if (!$history): ?>
+            <?php partial('empty-state', ['icon' => 'car', 'title' => 'No bookings yet', 'text' => 'When you book a car, it will show up here with its invoice and status.', 'action' => ['label' => 'Find a car', 'href' => url('/cars')]]); ?>
+        <?php else: ?>
+            <div class="booking-list">
+                <?php foreach ($history as $order): ?>
+                    <article class="booking-row">
+                        <?php partial('car-media', ['car' => $order]); ?>
+                        <div>
+                            <h3><?= e($order['car_name']) ?> <span class="muted text-sm"><?= e($order['car_model']) ?></span></h3>
+                            <div class="booking-row__meta">
+                                <span><?= icon('calendar', 'icon--sm') ?> <?= e(format_date($order['start_date'], 'j M')) ?> – <?= e(format_date($order['end_date'], 'j M Y')) ?></span>
+                                <span class="num"><?= money($order['total_cost']) ?></span>
+                                <span><?= e(invoice_number($order)) ?></span>
+                                <?php partial('status-badge', ['status' => $order['status']]); ?>
+                            </div>
+                        </div>
+                        <div class="booking-row__actions">
+                            <a class="btn btn--secondary btn--sm" href="<?= e(url('/orders/' . $order['id'] . '/invoice')) ?>"><?= icon('receipt', 'icon--sm') ?><span>Invoice</span></a>
+                            <?php if ($order['status'] === 'pending'): ?>
+                                <a class="btn btn--primary btn--sm" href="<?= e(url('/orders/' . $order['id'] . '/payment')) ?>"><?= icon('credit-card', 'icon--sm') ?><span>Pay</span></a>
+                                <form method="POST" action="<?= e(url('/orders/' . $order['id'] . '/cancel')) ?>"
+                                      data-confirm="Your booking for <?= e($order['car_name']) ?> (<?= e(format_date($order['start_date'], 'j M')) ?> – <?= e(format_date($order['end_date'], 'j M')) ?>) will be cancelled. Nothing has been charged."
+                                      data-confirm-title="Cancel this booking?" data-confirm-label="Cancel booking">
+                                    <?= Csrf::field() ?>
+                                    <button class="btn btn--ghost btn--sm" type="submit">Cancel</button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
     <?php endif; ?>
-</section>
+
+    <section role="tabpanel" id="panel-details" aria-labelledby="tab-details">
+        <div class="card form-card">
+            <form class="card__body" method="POST" action="<?= e(url('/profile/update')) ?>" enctype="multipart/form-data" novalidate>
+                <?= Csrf::field() ?>
+                <h2>Profile details</h2>
+                <div class="grid-2">
+                    <?php partial('field', ['name' => 'name', 'label' => 'Full name', 'value' => $user['name'], 'error' => $errors['name'] ?? null, 'required' => true, 'attrs' => ['autocomplete' => 'name', 'maxlength' => 120]]); ?>
+                    <?php partial('field', ['name' => 'email', 'label' => 'Email', 'type' => 'email', 'value' => $user['email'], 'error' => $errors['email'] ?? null, 'required' => true, 'hint' => Auth::isDemo() ? 'The demo account email is fixed.' : null, 'attrs' => ['autocomplete' => 'email', 'maxlength' => 160, 'readonly' => Auth::isDemo()]]); ?>
+                    <?php partial('field', ['name' => 'phone', 'label' => 'Mobile number', 'type' => 'tel', 'value' => $user['phone'], 'error' => $errors['phone'] ?? null, 'hint' => Validator::PHONE_HINT, 'required' => true, 'attrs' => ['autocomplete' => 'tel', 'maxlength' => 20]]); ?>
+                    <?php partial('field', ['name' => 'profile_picture', 'label' => 'Profile photo', 'type' => 'file', 'error' => $errors['profile_picture'] ?? null, 'hint' => 'JPEG or PNG, up to 2 MB.', 'attrs' => ['accept' => 'image/jpeg,image/png']]); ?>
+                    <?php partial('field', ['name' => 'address', 'label' => 'Address', 'type' => 'textarea', 'value' => $user['address'], 'error' => $errors['address'] ?? null, 'required' => true, 'class' => 'span-all', 'attrs' => ['autocomplete' => 'street-address', 'maxlength' => 255, 'rows' => 3, 'data-counter' => true]]); ?>
+                </div>
+                <div class="form-actions"><button class="btn btn--primary" type="submit">Save changes</button></div>
+            </form>
+        </div>
+    </section>
+
+    <section role="tabpanel" id="panel-security" aria-labelledby="tab-security">
+        <div class="card form-card">
+            <form class="card__body" method="POST" action="<?= e(url('/profile/password')) ?>" novalidate>
+                <?= Csrf::field() ?>
+                <h2>Change password</h2>
+                <p class="muted">Changing your password signs you out on every other device.</p>
+                <?php if (Auth::isDemo()): ?>
+                    <div class="alert alert--info mt-4"><?= icon('info') ?><div>Password changes are disabled for the shared demo account.</div></div>
+                <?php endif; ?>
+                <?php partial('field', ['name' => 'current_password', 'label' => 'Current password', 'type' => 'password', 'error' => $passwordErrors['current_password'] ?? null, 'required' => true, 'attrs' => ['autocomplete' => 'current-password']]); ?>
+                <div class="grid-2 mt-4">
+                    <div>
+                        <?php partial('field', ['name' => 'new_password', 'label' => 'New password', 'type' => 'password', 'error' => $passwordErrors['new_password'] ?? null, 'hint' => Validator::PASSWORD_HINT, 'required' => true, 'attrs' => ['autocomplete' => 'new-password', 'minlength' => 8, 'maxlength' => 72]]); ?>
+                        <div class="password-meter mt-3" data-password-meter="field-new_password" aria-hidden="true"><span></span></div>
+                    </div>
+                    <?php partial('field', ['name' => 'new_password_confirmation', 'label' => 'Repeat new password', 'type' => 'password', 'error' => $passwordErrors['new_password_confirmation'] ?? null, 'required' => true, 'attrs' => ['autocomplete' => 'new-password', 'maxlength' => 72]]); ?>
+                </div>
+                <div class="form-actions"><button class="btn btn--primary" type="submit" <?= Auth::isDemo() ? 'disabled' : '' ?>>Update password</button></div>
+            </form>
+        </div>
+    </section>
+</div>
