@@ -2,10 +2,9 @@
 
 A complete PHP MVC web application for the assignment PDF: Admin/Member authentication, profile management, car CRUD, order placement, invoice, payment, rental history, and blog posting/deleting.
 
-## Default Login
+## Demo access
 
-- Admin: `admin@carrent.test` / `Admin@12345`
-- Member: `member@carrent.test` / `Member@12345`
+Set `DEMO_MODE` to `true` in `app/config/config.local.php` and use the "Try as member" / "Try as admin" buttons on the login page.
 
 ## Technology Stack
 

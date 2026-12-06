@@ -26,6 +26,9 @@ class ProfileController extends Controller
             ->required('email', $data['email'], 'Email')->email('email', $data['email'])
             ->required('address', $data['address'], 'Address')
             ->required('phone', $data['phone'], 'Phone');
+        if (Auth::isDemo() && $data['email'] !== $current['email']) {
+            $validator->errors['email'] = 'The demo account email cannot be changed.';
+        }
         $duplicate = $userModel->findByEmail($data['email']);
         if ($duplicate && (int)$duplicate['id'] !== Auth::id()) {
             $validator->errors['email'] = 'Email is already used by another account.';
@@ -56,6 +59,7 @@ class ProfileController extends Controller
     {
         Auth::requireLogin();
         Csrf::requireValid();
+        Auth::denyInDemo('/profile');
         $currentPassword = $_POST['current_password'] ?? '';
         $newPassword = $_POST['new_password'] ?? '';
         $confirm = $_POST['new_password_confirmation'] ?? '';

@@ -79,6 +79,7 @@ class AdminController extends Controller
     {
         $this->gate();
         Csrf::requireValid();
+        Auth::denyInDemo('/admin/cars');
         $carModel = new Car();
         $car = $carModel->find((int)$id);
         if (!$car) {
@@ -105,6 +106,7 @@ class AdminController extends Controller
     {
         $this->gate();
         Csrf::requireValid();
+        Auth::denyInDemo('/admin/members');
         (new User())->deleteMember((int)$id);
         if ($this->isAjax()) {
             $this->json(['success' => true, 'message' => 'Member deleted successfully.']);
@@ -133,6 +135,7 @@ class AdminController extends Controller
     {
         $this->gate();
         Csrf::requireValid();
+        Auth::denyInDemo('/admin/orders');
         $status = $_POST['status'] ?? '';
         if (!in_array($status, Order::STATUSES, true)) {
             $this->json(['success' => false, 'message' => 'Invalid status.'], 422);
