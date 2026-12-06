@@ -19,7 +19,7 @@
     <section class="card" aria-labelledby="chart-title">
         <div class="card__header"><h2 id="chart-title">Orders and revenue, last 6 months</h2></div>
         <div class="card__body">
-            <div class="chart-box"><canvas data-chart data-series='<?= e(json_encode($series)) ?>' role="img" aria-label="Bar chart of monthly revenue with a line for the number of orders. The same figures are in the table below."></canvas></div>
+            <div class="chart-box"><span class="skeleton chart-skeleton" data-chart-skeleton aria-hidden="true"></span><canvas data-chart data-series='<?= e(json_encode($series)) ?>' role="img" aria-label="Bar chart of monthly revenue with a line for the number of orders. The same figures are in the table below."></canvas></div>
             <div class="table-wrap chart-fallback">
                 <table class="table">
                     <caption class="visually-hidden">Orders and revenue per month</caption>

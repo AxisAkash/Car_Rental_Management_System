@@ -80,6 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
       },
     });
     canvas.closest('.card')?.querySelector('.chart-fallback')?.classList.add('is-hidden');
+    document.querySelector('[data-chart-skeleton]')?.remove();
 
     // Re-read the CSS colours whenever the theme changes.
     document.addEventListener('themechange', () => {

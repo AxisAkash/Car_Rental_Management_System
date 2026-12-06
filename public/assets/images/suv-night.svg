@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560">
-<defs><linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#05070c"/><stop offset="1" stop-color="#122034"/></linearGradient><linearGradient id="car" x1="0" x2="1"><stop stop-color="#d9e1ec"/><stop offset="1" stop-color="#6b7280"/></linearGradient></defs>
-<rect width="900" height="560" fill="url(#bg)"/><circle cx="680" cy="120" r="160" fill="#36d1ff" opacity=".14"/><circle cx="120" cy="120" r="130" fill="#e11d2e" opacity=".13"/>
-<path d="M95 365 L150 294 C188 250 250 235 330 235 H575 C655 235 718 280 760 352 L820 364 C850 372 868 397 870 426 L842 452 H68 L45 425 C46 398 64 375 95 365Z" fill="url(#car)"/>
-<path d="M190 326 L235 276 C260 254 300 248 353 248 H555 C608 250 648 280 688 332 Z" fill="#0b1020" opacity=".94"/>
-<path d="M115 363 H815" stroke="#e11d2e" stroke-width="7" stroke-linecap="round" opacity=".8"/>
-<circle cx="235" cy="438" r="58" fill="#05070c" stroke="#273448" stroke-width="14"/><circle cx="235" cy="438" r="26" fill="#e5e7eb"/>
-<circle cx="690" cy="438" r="58" fill="#05070c" stroke="#273448" stroke-width="14"/><circle cx="690" cy="438" r="26" fill="#e5e7eb"/>
-</svg>
