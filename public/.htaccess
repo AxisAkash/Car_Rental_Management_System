@@ -1,4 +1,28 @@
 RewriteEngine On
+
+# Send every request that is not a real file or folder to the front controller.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.php [QSA,L]
+
+# Compress text responses.
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json image/svg+xml text/plain
+</IfModule>
+
+# CSS, JS and images are linked with ?v=<file time>, so browsers may keep them for a year:
+# a changed file gets a new URL automatically.
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 year"
+    ExpiresByType application/javascript "access plus 1 year"
+    ExpiresByType text/javascript "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 year"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+</IfModule>
+
+# Never serve hidden files such as .git or .env if they were uploaded by mistake.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
