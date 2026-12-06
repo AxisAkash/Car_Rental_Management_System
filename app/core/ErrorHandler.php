@@ -75,11 +75,11 @@ class ErrorHandler
         }
 
         $defaults = [
-            403 => "You don't have permission to do that.",
-            404 => "We couldn't find that page.",
+            403 => 'Your account does not have access to this page.',
+            404 => 'The link may be broken, or the page may have moved.',
             419 => 'Your session expired. Refresh the page and try again.',
             429 => 'Too many requests. Please wait a moment and try again.',
-            500 => 'Something went wrong on our side. Please try again in a moment.',
+            500 => 'Please try again in a moment. If it keeps happening, let us know.',
         ];
         $message = $message !== '' ? $message : ($defaults[$status] ?? $defaults[500]);
 

@@ -1,14 +1,12 @@
-<section class="nv-section invoice-section">
-    <div class="nv-container">
-        <div class="success-card">
-            <p class="eyebrow">Error 404</p>
-            <h1>Page not found</h1>
-            <p><?= e($message ?? '') ?></p>
-            <?php if (!empty($debug)): ?><pre class="error-debug"><?= e($debug) ?></pre><?php endif; ?>
-            <div class="action-row center-actions">
-                <a class="nv-btn nv-btn-primary" href="<?= url('/') ?>">Back to home</a>
-                <a class="nv-btn nv-btn-secondary" href="<?= url('/cars') ?>">Browse cars</a>
-            </div>
-        </div>
+<?php /** @var string $message  @var ?string $debug */ ?>
+<section class="error-page">
+    <span class="empty-state__icon error-page__icon"><?= icon('search') ?></span>
+    <span class="error-page__code">ERROR 404</span>
+    <h1>We couldn't find that page</h1>
+    <p class="muted"><?= e($message ?? '') ?></p>
+    <?php if (!empty($debug)): ?><pre class="error-debug"><?= e($debug) ?></pre><?php endif; ?>
+    <div class="cluster">
+        <a class="btn btn--primary" href="<?= e(url('/')) ?>"><?= icon('home') ?><span>Go to the home page</span></a>
+        <a class="btn btn--secondary" href="<?= e(url('/cars')) ?>">Browse cars</a>
     </div>
 </section>
