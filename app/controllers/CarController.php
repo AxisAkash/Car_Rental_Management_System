@@ -21,6 +21,20 @@ class CarController extends Controller
         if (!$car) {
             $this->abort(404, 'That car is no longer in our fleet.');
         }
-        $this->view('cars/show', ['title' => $car['name'], 'car' => $car]);
+        $this->view('cars/show', [
+            'title' => $car['name'],
+            'car' => $car,
+            'bookedRanges' => (new Order())->bookedRanges((int) $car['id']),
+        ]);
+    }
+
+    /** GET /api/cars/{id}/booked-dates: upcoming booked ranges, end = return day (free again). */
+    public function bookedDates(string $id): void
+    {
+        $car = (new Car())->find((int) $id);
+        if (!$car) {
+            $this->json(['success' => false, 'message' => 'Car not found.'], 404);
+        }
+        $this->json(['success' => true, 'ranges' => (new Order())->bookedRanges((int) $car['id'])]);
     }
 }

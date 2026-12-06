@@ -14,6 +14,7 @@ $router->post('/profile/password', [ProfileController::class, 'updatePassword'])
 
 $router->get('/cars', [CarController::class, 'index']);
 $router->get('/cars/{id}', [CarController::class, 'show']);
+$router->get('/api/cars/{id}/booked-dates', [CarController::class, 'bookedDates']);
 $router->get('/cars/{id}/order', [OrderController::class, 'create']);
 $router->post('/cars/{id}/order', [OrderController::class, 'store']);
 
@@ -36,6 +37,7 @@ $router->get('/admin/cars/{id}/edit', [AdminController::class, 'editCar']);
 $router->post('/admin/cars/{id}/update', [AdminController::class, 'updateCar']);
 $router->post('/admin/cars/{id}/delete', [AdminController::class, 'deleteCar']);
 $router->get('/admin/members', [AdminController::class, 'members']);
-$router->post('/admin/members/{id}/delete', [AdminController::class, 'deleteMember']);
+$router->post('/admin/members/{id}/deactivate', [AdminController::class, 'deactivateMember']);
+$router->post('/admin/members/{id}/activate', [AdminController::class, 'activateMember']);
 $router->get('/admin/orders', [AdminController::class, 'orders']);
 $router->post('/admin/orders/{id}/status', [AdminController::class, 'updateOrderStatus']);

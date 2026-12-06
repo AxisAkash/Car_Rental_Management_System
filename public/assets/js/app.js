@@ -124,8 +124,11 @@ window.updateOrderStatus = async function(url, select) {
   fd.append('status', select.value);
   try {
     const data = await postForm(url, fd);
+    select.dataset.previous = data.status;
     notify(data.message || 'Order status updated.');
+    setTimeout(() => window.location.reload(), 900);
   } catch(e) {
+    select.value = select.dataset.previous; // roll back the dropdown
     notify(e.message || 'Update failed.', 'error');
   }
 };
@@ -216,4 +219,12 @@ document.addEventListener('DOMContentLoaded', () => {
   initReveal();
   initCounters();
   initRegisterForm();
+});
+
+// Forms marked data-submit-once disable their submit button after the first submit,
+// so a double click cannot send the request twice.
+document.addEventListener('submit', (event) => {
+  const form = event.target;
+  if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-submit-once') || event.defaultPrevented) return;
+  form.querySelectorAll('button[type="submit"], button:not([type])').forEach((button) => { button.disabled = true; });
 });

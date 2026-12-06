@@ -13,6 +13,7 @@
             <p class="model-line"><?= e($car['model']) ?></p>
             <div class="detail-price"><?= money($car['price_per_day']) ?><small>/day</small></div>
             <p class="detail-description"><?= nl2br(e($car['description'])) ?></p>
+            <?php require app_path('views/partials/booked-ranges.php'); ?>
             <div class="detail-specs">
                 <div><span>Class</span><strong><?= e($car['type']) ?></strong></div>
                 <div><span>Model</span><strong><?= e($car['model']) ?></strong></div>

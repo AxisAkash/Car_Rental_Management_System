@@ -38,6 +38,14 @@ class Car extends Model
         return $stmt->fetch() ?: null;
     }
 
+    /** Read a car and lock its row until the current transaction ends (see BookingService). */
+    public function findForUpdate(int $id): ?array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM cars WHERE id = ?' . $this->forUpdate());
+        $stmt->execute([$id]);
+        return $stmt->fetch() ?: null;
+    }
+
     public function distinctTypes(): array
     {
         return $this->db->query('SELECT DISTINCT type FROM cars ORDER BY type')->fetchAll(PDO::FETCH_COLUMN);
