@@ -42,14 +42,24 @@ class Upload
         return 'uploads/' . trim($folder, '/') . '/' . $filename;
     }
 
-    public static function delete(?string $relativePath): void
+    /**
+     * Delete a previously uploaded file.
+     * Only files inside public/uploads/ can be removed, so a database value such as
+     * "assets/images/car.svg" or "../app/config/config.php" can never delete shared files.
+     */
+    public static function delete(?string $relativePath): bool
     {
         if (!$relativePath) {
-            return;
+            return false;
         }
-        $path = public_path($relativePath);
-        if (is_file($path)) {
-            unlink($path);
+        $uploadsRoot = realpath(public_path('uploads'));
+        $file = realpath(public_path($relativePath));
+        if ($uploadsRoot === false || $file === false || !is_file($file)) {
+            return false;
         }
+        if (!str_starts_with($file, $uploadsRoot . DIRECTORY_SEPARATOR)) {
+            return false;
+        }
+        return unlink($file);
     }
 }
