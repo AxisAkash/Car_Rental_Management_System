@@ -59,7 +59,7 @@ class ProfileController extends Controller
 
         // Only now, with everything valid, save the new photo; delete the old one after the update.
         if ($photo) {
-            $data['profile_picture'] = Upload::store($photo, 'profiles');
+            $data['profile_picture'] = Upload::store($photo, 'profiles', 400);
         }
         $userModel->updateProfile(Auth::id(), $data);
         if ($photo) {
