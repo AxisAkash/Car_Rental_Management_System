@@ -39,7 +39,7 @@
                     <a class="nv-link" href="<?= url('/admin/dashboard') ?>">Dashboard</a>
                 <?php endif; ?>
                 <a class="nv-link" href="<?= url('/profile') ?>">Profile</a>
-                <a class="nv-btn nv-btn-ghost nv-btn-small" href="<?= url('/logout') ?>">Logout</a>
+                <form method="POST" action="<?= url('/logout') ?>" class="inline-form"><?= Csrf::field() ?><button class="nv-btn nv-btn-ghost nv-btn-small" type="submit">Log out</button></form>
             <?php else: ?>
                 <a class="nv-link" href="<?= url('/login') ?>">Login</a>
                 <a class="nv-btn nv-btn-primary nv-btn-small" href="<?= url('/register') ?>">Join Now</a>
@@ -82,7 +82,7 @@
         </div>
         <div>
             <h4>Concierge</h4>
-            <p><?= BRAND_EMAIL ?><br><?= BRAND_PHONE ?><br><?= BRAND_LOCATION ?></p>
+            <p><?= e(BRAND_EMAIL) ?><br><?= e(BRAND_PHONE) ?><br><?= e(BRAND_ADDRESS) ?></p>
             <div class="social-row"><span>in</span><span>ig</span><span>x</span></div>
         </div>
     </div>

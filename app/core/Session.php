@@ -10,7 +10,7 @@ class Session
                 'path' => '/',
                 'httponly' => true,
                 'samesite' => 'Lax',
-                'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on',
+                'secure' => Request::isHttps(),
             ]);
             session_start();
         }

@@ -1,6 +1,12 @@
 <?php
+/**
+ * Session-based authentication, role checks and "remember me" cookies.
+ */
 class Auth
 {
+    private const REMEMBER_COOKIE = 'remember_token';
+    private const REMEMBER_DAYS = 30;
+
     public static function check(): bool
     {
         return Session::has('user_id');
@@ -31,56 +37,67 @@ class Auth
         return self::role() === 'member';
     }
 
+    /** True when signed in to one of the shared demo accounts while DEMO_MODE is on. */
+    public static function isDemo(): bool
+    {
+        return DEMO_MODE && Session::get('is_demo') === true;
+    }
+
+    public static function isDemoAccount(string $email): bool
+    {
+        return DEMO_MODE && in_array(strtolower($email), [DEMO_ADMIN_EMAIL, DEMO_MEMBER_EMAIL], true);
+    }
+
     public static function login(array $user, bool $remember = false): void
     {
-        session_regenerate_id(true);
-        Session::set('user_id', (int)$user['id']);
+        session_regenerate_id(true); // new session id on login prevents session fixation
+        Session::set('user_id', (int) $user['id']);
         Session::set('name', $user['name']);
         Session::set('role', $user['role']);
+        Session::set('is_demo', self::isDemoAccount($user['email']));
 
         if ($remember) {
-            $plainToken = bin2hex(random_bytes(32));
-            (new User())->storeRememberToken((int)$user['id'], hash('sha256', $plainToken));
-            setcookie('remember_token', $plainToken, [
-                'expires' => time() + (86400 * 30),
-                'path' => '/',
-                'httponly' => true,
-                'samesite' => 'Lax',
-                'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on',
-            ]);
+            self::issueRememberToken((int) $user['id']);
         }
     }
 
+    /** Log in from the remember-me cookie when there is no session yet. */
     public static function attemptRememberLogin(): void
     {
-        if (self::check() || empty($_COOKIE['remember_token'])) {
+        $plain = $_COOKIE[self::REMEMBER_COOKIE] ?? '';
+        if (self::check() || !is_string($plain) || $plain === '') {
             return;
         }
-        $hash = hash('sha256', $_COOKIE['remember_token']);
-        $user = (new User())->findByRememberHash($hash);
-        if ($user) {
-            self::login($user, false);
+        $userModel = new User();
+        $hash = hash('sha256', $plain);
+        $user = $userModel->findByRememberHash($hash);
+        if (!$user) {
+            self::forgetRememberCookie();
+            return;
         }
+        // Rotate: the used token is deleted and a fresh one issued, so a stolen
+        // cookie stops working as soon as the real owner comes back.
+        $userModel->deleteRememberToken($hash);
+        self::login($user, true);
     }
 
     public static function logout(): void
     {
-        if (!empty($_COOKIE['remember_token'])) {
-            (new User())->deleteRememberToken(hash('sha256', $_COOKIE['remember_token']));
-            setcookie('remember_token', '', [
-                'expires' => time() - 3600,
-                'path' => '/',
-                'httponly' => true,
-                'samesite' => 'Lax',
-            ]);
+        $plain = $_COOKIE[self::REMEMBER_COOKIE] ?? '';
+        if (is_string($plain) && $plain !== '') {
+            (new User())->deleteRememberToken(hash('sha256', $plain));
         }
+        self::forgetRememberCookie();
         Session::destroy();
     }
 
     public static function requireLogin(): void
     {
         if (!self::check()) {
-            Session::flash('error', 'Please login first.');
+            if (Request::wantsJson()) {
+                throw new HttpException(401, 'Your session has expired. Please log in again.');
+            }
+            Session::flash('error', 'Please log in first.');
             redirect('/login');
         }
     }
@@ -89,8 +106,52 @@ class Auth
     {
         self::requireLogin();
         if (self::role() !== $role) {
-            Session::flash('error', 'You are not allowed to access that page.');
-            redirect('/');
+            throw new HttpException(403);
         }
+    }
+
+    /**
+     * Block an action for the shared demo accounts.
+     * Sends a JSON error for fetch() calls, otherwise flashes a message and goes back.
+     */
+    public static function denyInDemo(string $fallback = '/'): void
+    {
+        if (!self::isDemo()) {
+            return;
+        }
+        $message = 'Disabled in demo mode. Everything else works, so feel free to look around.';
+        if (Request::wantsJson()) {
+            throw new HttpException(403, $message);
+        }
+        Session::flash('error', $message);
+        redirect_back($fallback);
+    }
+
+    private static function issueRememberToken(int $userId): void
+    {
+        $plain = bin2hex(random_bytes(32));
+        (new User())->storeRememberToken($userId, hash('sha256', $plain), self::REMEMBER_DAYS);
+        setcookie(self::REMEMBER_COOKIE, $plain, [
+            'expires' => time() + 86400 * self::REMEMBER_DAYS,
+            'path' => '/',
+            'httponly' => true,
+            'samesite' => 'Lax',
+            'secure' => Request::isHttps(),
+        ]);
+    }
+
+    private static function forgetRememberCookie(): void
+    {
+        if (!isset($_COOKIE[self::REMEMBER_COOKIE])) {
+            return;
+        }
+        setcookie(self::REMEMBER_COOKIE, '', [
+            'expires' => time() - 3600,
+            'path' => '/',
+            'httponly' => true,
+            'samesite' => 'Lax',
+            'secure' => Request::isHttps(),
+        ]);
+        unset($_COOKIE[self::REMEMBER_COOKIE]);
     }
 }

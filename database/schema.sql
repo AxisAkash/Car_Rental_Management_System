@@ -2,6 +2,7 @@
 -- Do not create database here.
 -- USE statement removed because phpMyAdmin already selected the database.
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS login_attempts;
 DROP TABLE IF EXISTS remember_tokens;
 DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS blogs;
@@ -94,9 +95,20 @@ CREATE TABLE remember_tokens (
     INDEX idx_remember_expires (expires_at)
 ) ENGINE=InnoDB;
 
+CREATE TABLE login_attempts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(160) NOT NULL,
+    ip_address VARCHAR(45) NOT NULL,
+    attempted_at DATETIME NOT NULL,
+    INDEX idx_login_attempts_lookup (email, ip_address, attempted_at)
+) ENGINE=InnoDB;
+
+-- Demo accounts used by the "Try as member / admin" buttons (DEMO_MODE).
+-- Their passwords are long random strings nobody knows, so they can only be
+-- opened through the demo buttons. Create your real admin with database/create-admin.php.
 INSERT INTO users (name, email, password_hash, role, address, phone) VALUES
-('System Admin', 'admin@carrent.test', '$2y$12$rbqUooEzhw6AuFxVWyOLPOxbJsw4XNRvAi1uHP0pldBDm5O1ZgLmG', 'admin', 'Dhaka, Bangladesh', '01700000001'),
-('Demo Member', 'member@carrent.test', '$2y$12$c7rQ/TyRb6Zkl5LAXjmwUeURTdATXecq5lqQ4Zs0XhCCrc98g1k1W', 'member', 'Dhaka, Bangladesh', '01700000002');
+('Demo Admin', 'demo.admin@nordvale.demo', '$2y$10$hzV6lMS4ZsYRl.2fttxL4eAM.9WCL1EUL1QiR0soCNXV6RejU9L7u', 'admin', 'Gulshan Avenue, Dhaka 1212', '+880 1700-000001'),
+('Demo Member', 'demo.member@nordvale.demo', '$2y$10$sZpgQvtKdrA0BNxXGJZIa.X2nCQspAjAmsYhjTGQ1hCA4QGsUMgCC', 'member', 'Dhanmondi, Dhaka 1209', '+880 1700-000002');
 
 INSERT INTO cars (name, model, type, price_per_day, availability_status, image_path, description) VALUES
 ('Toyota Corolla Premium', '2022 Hybrid', 'Private car', 4500.00, 'available', 'assets/images/fleet-sedan.svg', 'Comfortable fuel-efficient private car for family and city trips.'),

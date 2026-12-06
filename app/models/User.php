@@ -1,18 +1,29 @@
 <?php
 class User extends Model
 {
-    public function create(array $data): int
+    /** Public sign-up always creates a member. Admins come from the seed script or another admin. */
+    public function createMember(array $data): int
+    {
+        return $this->insert($data, 'member');
+    }
+
+    public function createAdmin(array $data): int
+    {
+        return $this->insert($data, 'admin');
+    }
+
+    private function insert(array $data, string $role): int
     {
         $stmt = $this->db->prepare('INSERT INTO users (name, email, password_hash, role, address, phone) VALUES (?, ?, ?, ?, ?, ?)');
         $stmt->execute([
             $data['name'],
             $data['email'],
             password_hash($data['password'], PASSWORD_DEFAULT),
-            $data['role'],
+            $role,
             $data['address'],
             $data['phone'],
         ]);
-        return (int)$this->db->lastInsertId();
+        return (int) $this->db->lastInsertId();
     }
 
     public function find(int $id): ?array
@@ -55,7 +66,7 @@ class User extends Model
 
     public function countMembers(): int
     {
-        return (int)$this->db->query("SELECT COUNT(*) FROM users WHERE role = 'member'")->fetchColumn();
+        return (int) $this->db->query("SELECT COUNT(*) FROM users WHERE role = 'member'")->fetchColumn();
     }
 
     public function deleteMember(int $id): bool
@@ -64,16 +75,16 @@ class User extends Model
         return $stmt->execute([$id]);
     }
 
-    public function storeRememberToken(int $userId, string $hash): void
+    public function storeRememberToken(int $userId, string $hash, int $days): void
     {
-        $stmt = $this->db->prepare('INSERT INTO remember_tokens (user_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 30 DAY))');
-        $stmt->execute([$userId, $hash]);
+        $stmt = $this->db->prepare('INSERT INTO remember_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)');
+        $stmt->execute([$userId, $hash, date('Y-m-d H:i:s', time() + 86400 * $days)]);
     }
 
     public function findByRememberHash(string $hash): ?array
     {
-        $stmt = $this->db->prepare('SELECT u.* FROM remember_tokens rt JOIN users u ON u.id = rt.user_id WHERE rt.token_hash = ? AND rt.expires_at > NOW() LIMIT 1');
-        $stmt->execute([$hash]);
+        $stmt = $this->db->prepare('SELECT u.* FROM remember_tokens rt JOIN users u ON u.id = rt.user_id WHERE rt.token_hash = ? AND rt.expires_at > ? LIMIT 1');
+        $stmt->execute([$hash, date('Y-m-d H:i:s')]);
         return $stmt->fetch() ?: null;
     }
 

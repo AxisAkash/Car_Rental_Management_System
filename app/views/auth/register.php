@@ -3,12 +3,7 @@
         <div class="auth-panel reveal">
             <p class="eyebrow">Create account</p>
             <h1>Join a refined rental platform.</h1>
-            <p>Register as a member to book vehicles, or as admin for project demonstration and management access.</p>
-            <ul class="clean-list">
-                <li>Secure password hashing with PHP password_hash()</li>
-                <li>Server-side validation before database insert</li>
-                <li>Role-based session and navigation after signup</li>
-            </ul>
+            <p>Create a free account to book cars, pay online and keep track of your rentals.</p>
         </div>
 
         <form class="form-card reveal" method="POST" action="<?= url('/register') ?>" id="registerForm" novalidate>
@@ -44,15 +39,6 @@
                     <label class="label" for="password_confirmation">Confirm password</label>
                     <input id="password_confirmation" class="input" type="password" name="password_confirmation" data-required data-label="Confirm password" minlength="8" autocomplete="new-password">
                     <small class="js-error error-text"><?= e($errors['password_confirmation'] ?? '') ?></small>
-                </div>
-
-                <div class="form-group">
-                    <label class="label" for="role">Role</label>
-                    <select id="role" class="select" name="role">
-                        <option value="member" <?= ($old['role'] ?? 'member') === 'member' ? 'selected' : '' ?>>Member</option>
-                        <option value="admin" <?= ($old['role'] ?? '') === 'admin' ? 'selected' : '' ?>>Admin</option>
-                    </select>
-                    <small class="error-text"><?= e($errors['role'] ?? '') ?></small>
                 </div>
 
                 <div class="form-group">
