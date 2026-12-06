@@ -5,6 +5,7 @@
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 ErrorHandler::register();
+SecurityHeaders::send();
 
 Session::start();
 Auth::attemptRememberLogin();

@@ -99,7 +99,7 @@ class ErrorHandler
         } catch (Throwable $renderError) {
             // The layout itself failed (e.g. the database is down): print a bare page.
             echo '<!doctype html><meta charset="utf-8"><title>Error</title>'
-                . '<p style="font-family:sans-serif;padding:2rem">' . e($message) . ' <a href="' . e(url('/')) . '">Go home</a></p>';
+                . '<p>' . e($message) . ' <a href="' . e(url('/')) . '">Go home</a></p>';
         }
     }
 }
