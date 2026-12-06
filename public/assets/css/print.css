@@ -1,0 +1,19 @@
+/* =========================================================================
+   Print / Save as PDF: only the invoice (or page content), black on white
+   ========================================================================= */
+@media print {
+  @page { margin: 16mm; }
+  :root, :root[data-theme="dark"] {
+    --color-bg: #fff; --color-surface: #fff; --color-surface-sunken: #f3f3f3; --color-text: #000;
+    --color-text-muted: #444; --color-border: #ccc; --color-accent-text: #000;
+  }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .site-header, .site-footer, .skip-link, .toast-region, .steps, .no-print, .admin-sidebar, .admin-topbar, .demo-banner, dialog { display: none !important; }
+  .container { max-width: none; padding: 0; }
+  .app-main { padding: 0; }
+  .card, .invoice { border: 0; box-shadow: none; padding: 0; }
+  .checkout { display: block; }
+  .badge { border: 1px solid #000; background: none !important; color: #000 !important; }
+  a { color: #000; text-decoration: none; }
+  .invoice-lines tfoot tr:last-child td { border-top-color: #000; }
+}
