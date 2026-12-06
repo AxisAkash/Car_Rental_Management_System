@@ -153,10 +153,11 @@
 /* The whole card is clickable through the title link */
 .fleet-card__title a::after { content: ""; position: absolute; inset: 0; }
 .fleet-card__model { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }
-.fleet-card__footer { display: flex; justify-content: space-between; align-items: baseline; margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.fleet-card__footer { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; align-items: baseline; margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .price { font-size: var(--text-xl); font-weight: 700; }
 .price small { color: var(--color-text-muted); font-size: var(--text-sm); font-weight: 500; }
-.fleet-card__cta { color: var(--color-accent-text); font-size: var(--text-sm); font-weight: 600; display: inline-flex; gap: var(--space-1); align-items: center; }
+.fleet-card__cta { color: var(--color-accent-text); font-size: var(--text-sm); font-weight: 600; display: inline-flex; gap: var(--space-1); align-items: center; white-space: nowrap; }
+.fleet-card .price { font-size: var(--text-lg); white-space: nowrap; }
 
 /* ----- Badges ----------------------------------------------------------- */
 .badge {

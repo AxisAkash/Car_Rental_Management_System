@@ -189,7 +189,9 @@
 .filters h2 { font-size: var(--text-base); }
 .filters__group { padding: var(--space-4) 0; border-top: 1px solid var(--color-border); }
 .filters__group:first-of-type { border-top: 0; padding-top: 0; }
-.filters__group legend { margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 600; }
+/* Floating the legend keeps the fieldset border from running through it. */
+.filters__group legend { float: left; width: 100%; margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 600; }
+.filters__group legend + * { clear: both; }
 .filters__options { display: grid; gap: var(--space-2); }
 .filters__count { margin-left: auto; color: var(--color-text-muted); }
 @media (min-width: 1024px) { .filters .grid-2 { grid-template-columns: 1fr; } }
