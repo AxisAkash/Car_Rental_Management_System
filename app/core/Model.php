@@ -1,10 +1,13 @@
 <?php
+/**
+ * Base model: gives every model a PDO connection.
+ */
 class Model
 {
     protected PDO $db;
 
-    public function __construct()
+    public function __construct(?PDO $db = null)
     {
-        $this->db = Database::pdo();
+        $this->db = $db ?? Database::pdo();
     }
 }

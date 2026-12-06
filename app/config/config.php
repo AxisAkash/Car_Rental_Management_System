@@ -1,99 +1,65 @@
 <?php
-// Application configuration. For XAMPP in htdocs/online-car-rent, keep this default.
-// Brand updated to a premium Scandinavian automotive rental identity.
-define('APP_NAME', 'Nordvale Drive');
-define('APP_ENV', 'development');
-define('BASE_URL', 'https://car-rental-system.fwh.is');
+/**
+ * Application settings.
+ *
+ * Every value is read in this order:
+ *   1. an environment variable with the same name (handy for CI and Docker)
+ *   2. app/config/config.local.php (git-ignored, holds the real credentials)
+ *   3. the safe default written below
+ *
+ * Copy config.example.php to config.local.php and fill it in. Never put real
+ * passwords in this file: it is committed to git.
+ */
 
-define('DB_HOST', 'sql312.infinityfree.com');
-define('DB_NAME', 'if0_41986979_car_rental');
-define('DB_USER', 'if0_41986979');
-define('DB_PASS', 'YOUR_DATABASE_PASSWORD_HERE');
+function setting(string $key, mixed $default = null): mixed
+{
+    static $local = null;
+    if ($local === null) {
+        $file = __DIR__ . '/config.local.php';
+        $local = is_file($file) ? (array) require $file : [];
+    }
+
+    $env = getenv($key);
+    if ($env !== false) {
+        return $env;
+    }
+    return array_key_exists($key, $local) ? $local[$key] : $default;
+}
+
+function setting_bool(string $key, bool $default = false): bool
+{
+    return filter_var(setting($key, $default), FILTER_VALIDATE_BOOLEAN);
+}
+
+// Application
+define('APP_NAME', (string) setting('APP_NAME', 'Nordvale Drive'));
+define('APP_ENV', (string) setting('APP_ENV', 'production'));
+define('APP_DEBUG', APP_ENV === 'development');
+define('APP_TIMEZONE', (string) setting('APP_TIMEZONE', 'Asia/Dhaka'));
+// Full public URL without a trailing slash, e.g. https://car-rental-system.fwh.is
+// or http://localhost/car-rental/public. Leave empty when served from the domain root.
+define('BASE_URL', rtrim((string) setting('BASE_URL', ''), '/'));
+
+// Database
+define('DB_HOST', (string) setting('DB_HOST', '127.0.0.1'));
+define('DB_PORT', (int) setting('DB_PORT', 3306));
+define('DB_NAME', (string) setting('DB_NAME', 'nordvale'));
+define('DB_USER', (string) setting('DB_USER', 'root'));
+define('DB_PASS', (string) setting('DB_PASS', ''));
 define('DB_CHARSET', 'utf8mb4');
 
-define('MAX_UPLOAD_SIZE', 2 * 1024 * 1024); // 2MB
+// Demo mode: shows "Try as member / admin" buttons and blocks destructive admin actions
+// for the demo admin account. The accounts are created by database/seed.sql.
+define('DEMO_MODE', setting_bool('DEMO_MODE', false));
+define('DEMO_ADMIN_EMAIL', strtolower((string) setting('DEMO_ADMIN_EMAIL', 'demo.admin@nordvale.demo')));
+define('DEMO_MEMBER_EMAIL', strtolower((string) setting('DEMO_MEMBER_EMAIL', 'demo.member@nordvale.demo')));
 
-define('ROOT_PATH', dirname(__DIR__, 2));
-define('APP_PATH', ROOT_PATH . '/app');
-define('PUBLIC_PATH', ROOT_PATH . '/public');
+// Business details shown in the footer and on invoices
+define('BRAND_TAGLINE', (string) setting('BRAND_TAGLINE', 'Car rental in Dhaka, booked in minutes.'));
+define('BRAND_EMAIL', (string) setting('BRAND_EMAIL', ''));
+define('BRAND_PHONE', (string) setting('BRAND_PHONE', ''));
+define('BRAND_ADDRESS', (string) setting('BRAND_ADDRESS', 'Dhaka, Bangladesh'));
+define('CURRENCY_SYMBOL', '৳');
 
-define('BRAND_TAGLINE', 'Reserved mobility for modern journeys.');
-define('BRAND_EMAIL', 'concierge@nordvale.test');
-define('BRAND_PHONE', '+880 1700 000 100');
-define('BRAND_LOCATION', 'Dhaka, Bangladesh');
-
-if (APP_ENV === 'development') {
-    ini_set('display_errors', '1');
-    ini_set('display_startup_errors', '1');
-    error_reporting(E_ALL);
-}
-
-function app_path(string $path = ''): string
-{
-    return APP_PATH . ($path ? '/' . ltrim($path, '/') : '');
-}
-
-function public_path(string $path = ''): string
-{
-    return PUBLIC_PATH . ($path ? '/' . ltrim($path, '/') : '');
-}
-
-function url(string $path = ''): string
-{
-    return rtrim(BASE_URL, '/') . ($path ? '/' . ltrim($path, '/') : '');
-}
-
-function asset(string $path): string
-{
-    return url('assets/' . ltrim($path, '/'));
-}
-
-function image_url(?string $path, string $fallback = 'assets/images/car-placeholder.svg'): string
-{
-    if (!$path) {
-        return url($fallback);
-    }
-    return url(ltrim($path, '/'));
-}
-
-// Premium fallback images for cars that were created before image upload was added.
-// Uploaded car images still have priority.
-function car_image(array $car): string
-{
-    if (!empty($car['image_path'])) {
-        return image_url($car['image_path']);
-    }
-
-    $type = strtolower((string)($car['type'] ?? ''));
-    $name = strtolower((string)($car['name'] ?? ''));
-
-    if (str_contains($type, 'microbus')) {
-        return asset('images/fleet-microbus.svg');
-    }
-    if (str_contains($type, 'pick')) {
-        return asset('images/fleet-pickup.svg');
-    }
-    if (str_contains($type, 'suv') || str_contains($name, 'prado')) {
-        return asset('images/fleet-suv.svg');
-    }
-    if (str_contains($type, 'luxury') || str_contains($name, 'bmw')) {
-        return asset('images/fleet-executive.svg');
-    }
-    return asset('images/fleet-sedan.svg');
-}
-
-function redirect(string $path): void
-{
-    header('Location: ' . url($path));
-    exit;
-}
-
-function e(?string $value): string
-{
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
-}
-
-function money($amount): string
-{
-    return '৳' . number_format((float)$amount, 2);
-}
+// Uploads
+define('MAX_UPLOAD_SIZE', 2 * 1024 * 1024); // 2 MB
