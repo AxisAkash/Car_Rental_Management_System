@@ -1,44 +1,43 @@
-function renderBlogs(blogs) {
-  const wrap = document.getElementById('blogList');
-  if (!wrap) return;
-  wrap.innerHTML = blogs.map(b => `
-    <article class="blog-post-card reveal is-visible">
-      <div class="blog-meta"><span>${escapeHtml(b.author_name)}</span><span>${escapeHtml(b.created_at)}</span><span class="pill">${escapeHtml(b.author_role)}</span></div>
-      <h3>${escapeHtml(b.title)}</h3>
-      <p>${escapeHtml(b.content).replace(/\n/g,'<br>')}</p>
-      ${canDeleteBlog(b) ? `<button class="nv-btn nv-btn-danger nv-btn-small" onclick="deleteBlog('${b.id}')">Delete</button>` : ''}
-    </article>
-  `).join('');
-}
-function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#039;','"':'&quot;'}[c]));}
-function canDeleteBlog(b){return window.currentUserRole === 'admin' || String(b.user_id) === String(window.currentUserId);}
+/* Blog: post a story and delete one without reloading the page. */
+'use strict';
 
 document.addEventListener('DOMContentLoaded', () => {
-  const form = document.getElementById('blogForm');
-  if (!form) return;
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!validateRequired(form)) return;
+  const { fetchJson, toast, reportError, setBusy, showFieldErrors, confirmAction, confirmOptions } = Nordvale;
+  const form = document.querySelector('[data-blog-form]');
+  const feed = document.querySelector('[data-blog-feed]');
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = form.querySelector('button[type="submit"]');
+    setBusy(button, true);
     try {
-      const data = await postForm(form.action, new FormData(form));
+      const data = await fetchJson(form.action, { data: new FormData(form) });
       form.reset();
-      renderBlogs(data.blogs);
-      notify(data.message);
-    } catch(err) {
-      notify(err.message || 'Could not save blog.', 'error');
+      showFieldErrors(form, {});
+      feed.querySelector('[data-blog-empty]')?.remove();
+      feed.insertAdjacentHTML('afterbegin', data.html);
+      feed.firstElementChild?.querySelector('h2')?.setAttribute('tabindex', '-1');
+      toast(data.message);
+    } catch (error) {
+      if (error.status === 422) showFieldErrors(form, error.errors);
+      reportError(error);
+    } finally {
+      setBusy(button, false);
+    }
+  });
+
+  feed?.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-delete-url]');
+    if (!button) return;
+    if (!(await confirmAction(confirmOptions(button)))) return;
+    setBusy(button, true);
+    try {
+      const data = await fetchJson(button.dataset.deleteUrl);
+      document.getElementById(`post-${data.id}`)?.remove();
+      toast(data.message);
+    } catch (error) {
+      reportError(error);
+      setBusy(button, false);
     }
   });
 });
-
-window.deleteBlog = async function(id) {
-  if (!confirm('Delete this blog post?')) return;
-  const fd = new FormData();
-  fd.append('csrf_token', csrfToken);
-  try {
-    const data = await postForm(`${window.blogDeleteBase}/${id}/delete`, fd);
-    renderBlogs(data.blogs);
-    notify(data.message);
-  } catch(err) {
-    notify(err.message || 'Delete failed.', 'error');
-  }
-};

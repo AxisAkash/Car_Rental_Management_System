@@ -1,230 +1,416 @@
-/* =========================================================
-   NORDVALE DRIVE — UI interactions + shared AJAX utilities
-   Fixed: registration validation + password confirmation
-   Replace: public/assets/js/app.js
-   ========================================================= */
-const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+/* =========================================================================
+   Nordvale Drive: shared front-end behaviour.
+   No inline handlers anywhere: pages describe behaviour with data- attributes
+   and this file attaches the listeners, so a strict Content Security Policy works.
+   ========================================================================= */
+'use strict';
 
-function notify(message, type = 'success') {
-  const box = document.createElement('div');
-  box.className = `alert alert-${type === 'error' ? 'error' : 'success'}`;
-  box.textContent = message;
-  document.querySelector('.flash-shell')?.prepend(box);
-  setTimeout(() => box.remove(), 4200);
-}
+const Nordvale = (() => {
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+  const baseUrl = (document.querySelector('link[rel="canonical"]')?.href || '').replace(/\/[^/]*$/, '');
 
-async function postForm(url, formData) {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'X-CSRF-TOKEN': csrfToken,
-      'Accept': 'application/json',
-      'X-Requested-With': 'XMLHttpRequest'
-    },
-    body: formData
-  });
-  const data = await response.json();
-  if (!response.ok) throw data;
-  return data;
-}
-
-function setFieldError(input, message) {
-  const error = input?.closest('.form-group')?.querySelector('.js-error');
-  if (error) error.textContent = message || '';
-}
-
-function validateRequired(form) {
-  let ok = true;
-  form.querySelectorAll('[data-required]').forEach(input => {
-    if (!input.value.trim()) {
-      ok = false;
-      setFieldError(input, `${input.dataset.label || 'This field'} is required.`);
-    } else {
-      setFieldError(input, '');
-    }
-  });
-  return ok;
-}
-
-function passwordScore(password) {
-  let score = 0;
-  if (password.length >= 8) score++;
-  if (/[A-Za-z]/.test(password)) score++;
-  if (/\d/.test(password)) score++;
-  if (/[^A-Za-z0-9]/.test(password)) score++;
-  return score;
-}
-
-function initRegisterForm() {
-  const form = document.getElementById('registerForm');
-  if (!form) return;
-
-  const password = form.querySelector('input[name="password"]');
-  const confirmPassword = form.querySelector('input[name="password_confirmation"]');
-  const meter = form.querySelector('.password-meter span');
-
-  const updateMeter = () => {
-    if (!password || !meter) return;
-    const score = passwordScore(password.value);
-    meter.style.width = `${Math.min(score, 4) * 25}%`;
-    meter.dataset.level = String(score);
-  };
-
-  password?.addEventListener('input', updateMeter);
-
-  form.addEventListener('submit', e => {
-    let ok = validateRequired(form);
-
-    if (password && password.value.trim()) {
-      if (password.value.length < 8) {
-        ok = false;
-        setFieldError(password, 'Password must be at least 8 characters.');
-      } else if (!/[A-Za-z]/.test(password.value) || !/\d/.test(password.value)) {
-        ok = false;
-        setFieldError(password, 'Password must include both letters and numbers.');
-      }
-    }
-
-    if (password && confirmPassword && password.value !== confirmPassword.value) {
-      ok = false;
-      setFieldError(confirmPassword, 'Password confirmation does not match.');
-    }
-
-    const email = form.querySelector('input[name="email"]');
-    if (email && email.value.trim() && !/^\S+@\S+\.\S+$/.test(email.value.trim())) {
-      ok = false;
-      setFieldError(email, 'Please enter a valid email address.');
-    }
-
-    if (!ok) {
-      e.preventDefault();
-      notify('Please fix the highlighted registration fields.', 'error');
-    }
-  });
-
-  updateMeter();
-}
-
-window.deleteMember = async function(url, rowId) {
-  if (!confirm('Delete this member and related records?')) return;
-  const fd = new FormData();
-  fd.append('csrf_token', csrfToken);
-  try {
-    const data = await postForm(url, fd);
-    document.getElementById(rowId)?.remove();
-    notify(data.message || 'Member deleted successfully.');
-  } catch (e) {
-    notify(e.message || 'Delete failed.', 'error');
+  /* ----- Icons ------------------------------------------------------------ */
+  const spriteUrl = document.querySelector('use[href*="icons.svg"]')?.getAttribute('href')?.split('#')[0] || '';
+  function icon(name, extra = '') {
+    return `<svg class="icon ${extra}" aria-hidden="true" focusable="false"><use href="${spriteUrl}#${name}"></use></svg>`;
   }
-};
 
-window.updateOrderStatus = async function(url, select) {
-  const fd = new FormData();
-  fd.append('csrf_token', csrfToken);
-  fd.append('status', select.value);
-  try {
-    const data = await postForm(url, fd);
-    select.dataset.previous = data.status;
-    notify(data.message || 'Order status updated.');
-    setTimeout(() => window.location.reload(), 900);
-  } catch(e) {
-    select.value = select.dataset.previous; // roll back the dropdown
-    notify(e.message || 'Update failed.', 'error');
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-};
 
-window.cancelOrder = async function(url) {
-  if (!confirm('Cancel this order?')) return;
-  const fd = new FormData();
-  fd.append('csrf_token', csrfToken);
-  try {
-    await postForm(url, fd);
-    window.location.href = document.body.dataset.baseUrl || '/';
-  } catch(e) {
-    notify(e.message || 'Cancel failed.', 'error');
+  /* ----- Toasts ----------------------------------------------------------- */
+  function dismissToast(toast) {
+    toast.classList.add('is-leaving');
+    setTimeout(() => toast.remove(), 200);
   }
-};
 
-function initTheme() {
-  const toggle = document.querySelector('[data-theme-toggle]');
-  const apply = (theme) => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('nordvale-theme', theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f6f4ef' : '#090b0d');
-  };
-  apply(localStorage.getItem('nordvale-theme') || 'dark');
-  toggle?.addEventListener('click', () => {
-    apply(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-  });
-}
-
-function initNavbar() {
-  const nav = document.querySelector('[data-navbar]');
-  const menu = document.querySelector('[data-nav-menu]');
-  const btn = document.querySelector('[data-menu-toggle]');
-  const update = () => nav?.classList.toggle('is-scrolled', window.scrollY > 12);
-  update();
-  window.addEventListener('scroll', update, { passive: true });
-  btn?.addEventListener('click', () => menu?.classList.toggle('is-open'));
-  menu?.querySelectorAll('a').forEach(a => a.addEventListener('click', () => menu.classList.remove('is-open')));
-}
-
-function initReveal() {
-  const items = document.querySelectorAll('.reveal');
-  if (!('IntersectionObserver' in window)) {
-    items.forEach(el => el.classList.add('is-visible'));
-    return;
+  /** toast('Saved', 'success') or toast('Session expired', 'error', { label: 'Log in', href: '/login' }) */
+  function toast(message, type = 'success', action = null) {
+    const region = document.getElementById('toast-region');
+    if (!region) return;
+    const el = document.createElement('div');
+    el.className = `toast toast--${type}`;
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    const link = action ? ` <a href="${escapeHtml(action.href)}">${escapeHtml(action.label)}</a>` : '';
+    el.innerHTML = `${icon(type === 'error' ? 'alert' : type === 'info' ? 'info' : 'check-circle')}
+      <div class="toast__body">${escapeHtml(message)}${link}</div>
+      <button class="toast__close" type="button" data-toast-close aria-label="Dismiss">${icon('x', 'icon--sm')}</button>`;
+    region.appendChild(el);
+    if (!action) setTimeout(() => dismissToast(el), type === 'error' ? 8000 : 5000);
   }
-  const observer = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('is-visible');
-        observer.unobserve(entry.target);
-      }
+
+  function initToasts() {
+    document.addEventListener('click', (event) => {
+      const close = event.target.closest('[data-toast-close]');
+      if (close) dismissToast(close.closest('.toast'));
     });
-  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-  items.forEach(el => observer.observe(el));
-}
+    // Server-rendered flash messages: auto-dismiss successes, keep errors until closed.
+    document.querySelectorAll('#toast-region .toast--success').forEach((el) => setTimeout(() => dismissToast(el), 6000));
+  }
 
-function initCounters() {
-  const counters = document.querySelectorAll('[data-counter]');
-  if (!counters.length) return;
-  const animate = (el) => {
-    const target = Number(el.dataset.counter || 0);
-    const duration = 1200;
-    const start = performance.now();
-    const suffix = target === 98 ? '%' : target === 24 ? '/7' : '+';
-    function tick(now) {
-      const progress = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      el.textContent = Math.round(target * eased).toLocaleString() + suffix;
-      if (progress < 1) requestAnimationFrame(tick);
+  /* ----- fetchJson -------------------------------------------------------- */
+  class ApiError extends Error {
+    constructor(message, status, errors = {}) {
+      super(message);
+      this.status = status;
+      this.errors = errors;
     }
-    requestAnimationFrame(tick);
+  }
+
+  const statusMessages = {
+    0: 'Network problem. Check your connection and try again.',
+    401: 'Your session has expired. Please log in again.',
+    403: "You don't have permission to do that.",
+    404: 'That item no longer exists.',
+    409: 'This was changed by someone else. Reload the page to see the latest version.',
+    419: 'Your session expired. Refresh the page and try again.',
+    422: 'Please check the highlighted fields.',
+    429: 'Too many requests. Please wait a moment.',
+    500: 'Something went wrong on our side. Please try again.',
   };
-  const obs = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        animate(entry.target);
-        obs.unobserve(entry.target);
-      }
+
+  /**
+   * One way to call the JSON API: sends the CSRF token, never parses HTML as JSON
+   * ("Unexpected token <"), and turns every failure into an ApiError with a readable message.
+   */
+  async function fetchJson(url, { method = 'POST', data = null } = {}) {
+    const options = {
+      method,
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrfToken },
+    };
+    if (data) {
+      const body = data instanceof FormData ? data : new FormData();
+      if (!(data instanceof FormData)) Object.entries(data).forEach(([k, v]) => body.append(k, v));
+      if (!body.has('csrf_token')) body.append('csrf_token', csrfToken);
+      options.body = body;
+    }
+
+    let response;
+    try {
+      response = await fetch(url, options);
+    } catch (networkError) {
+      throw new ApiError(statusMessages[0], 0);
+    }
+
+    const isJson = (response.headers.get('Content-Type') || '').includes('application/json');
+    const payload = isJson ? await response.json().catch(() => null) : null;
+
+    if (response.ok && payload) return payload;
+
+    const status = response.ok ? 500 : response.status;
+    const error = new ApiError(payload?.message || statusMessages[status] || statusMessages[500], status, payload?.errors || {});
+    if (status === 401) {
+      toast(error.message, 'error', { label: 'Log in', href: `${baseUrl}/login` });
+      error.handled = true;
+    } else if (status === 419) {
+      toast(error.message, 'error', { label: 'Refresh', href: window.location.href });
+      error.handled = true;
+    }
+    throw error;
+  }
+
+  /** Show an error toast unless fetchJson already did (401/419). */
+  function reportError(error) {
+    if (!error.handled) toast(error.message || statusMessages[500], 'error');
+  }
+
+  /* ----- Buttons: loading state ------------------------------------------- */
+  function setBusy(button, busy) {
+    if (!button) return;
+    button.disabled = busy;
+    button.toggleAttribute('aria-busy', busy);
+    if (busy) button.setAttribute('aria-busy', 'true');
+  }
+
+  /* ----- Form errors (422) ------------------------------------------------ */
+  function showFieldErrors(form, errors = {}) {
+    form.querySelectorAll('[data-error-for]').forEach((slot) => {
+      const name = slot.dataset.errorFor;
+      const control = form.querySelector(`[name="${CSS.escape(name)}"]`);
+      const message = errors[name];
+      slot.innerHTML = message ? `${icon('alert', 'icon--sm')}${escapeHtml(message)}` : '';
+      if (control) control.toggleAttribute('aria-invalid', Boolean(message));
+      if (control && message) control.setAttribute('aria-invalid', 'true');
     });
-  }, { threshold: .5 });
-  counters.forEach(el => obs.observe(el));
-}
+    const first = form.querySelector('[aria-invalid="true"]');
+    first?.focus();
+  }
 
-document.addEventListener('DOMContentLoaded', () => {
-  initTheme();
-  initNavbar();
-  initReveal();
-  initCounters();
-  initRegisterForm();
-});
+  /* ----- Confirmation dialog ---------------------------------------------- */
+  /** Resolves true when the person confirms. Falls back to window.confirm without <dialog> support. */
+  function confirmAction({ title = 'Are you sure?', message = '', confirmLabel = 'Confirm', danger = true } = {}) {
+    const dialog = document.getElementById('confirm-dialog');
+    if (!dialog || typeof dialog.showModal !== 'function') {
+      return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+    }
+    dialog.querySelector('[data-dialog-title]').textContent = title;
+    dialog.querySelector('[data-dialog-message]').textContent = message;
+    const confirmButton = dialog.querySelector('[data-dialog-confirm]');
+    confirmButton.textContent = confirmLabel;
+    confirmButton.className = `btn ${danger ? 'btn--danger' : 'btn--primary'}`;
+    dialog.returnValue = '';
+    dialog.showModal();
+    dialog.querySelector('[data-dialog-cancel]').focus();
+    return new Promise((resolve) => {
+      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });
+    });
+  }
 
-// Forms marked data-submit-once disable their submit button after the first submit,
-// so a double click cannot send the request twice.
-document.addEventListener('submit', (event) => {
-  const form = event.target;
-  if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-submit-once') || event.defaultPrevented) return;
-  form.querySelectorAll('button[type="submit"], button:not([type])').forEach((button) => { button.disabled = true; });
-});
+  function confirmOptions(el) {
+    return {
+      title: el.dataset.confirmTitle || 'Are you sure?',
+      message: el.dataset.confirm,
+      confirmLabel: el.dataset.confirmLabel || 'Confirm',
+      danger: el.dataset.confirmTone !== 'neutral',
+    };
+  }
+
+  /** <form data-confirm="..."> asks before submitting. */
+  function initConfirmForms() {
+    document.addEventListener('submit', async (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || !form.dataset.confirm || form.dataset.confirmed === 'yes') return;
+      event.preventDefault();
+      if (await confirmAction(confirmOptions(form))) {
+        form.dataset.confirmed = 'yes';
+        form.requestSubmit(event.submitter || undefined);
+      }
+    }, true);
+  }
+
+  /** Every normal form submit shows a loading state, which also stops double submits. */
+  function initSubmitLoading() {
+    document.addEventListener('submit', (event) => {
+      const form = event.target;
+      if (event.defaultPrevented || form.hasAttribute('data-ajax') || form.method === 'dialog') return;
+      const button = event.submitter || form.querySelector('button[type="submit"], button:not([type])');
+      if (form.dataset.submitting === 'yes') { event.preventDefault(); return; }
+      form.dataset.submitting = 'yes';
+      // Wait a tick so the clicked button's name/value is still sent with the form.
+      setTimeout(() => setBusy(button, true), 0);
+    });
+    // Coming back with the browser's back button must not leave buttons spinning.
+    window.addEventListener('pageshow', () => {
+      document.querySelectorAll('form[data-submitting]').forEach((f) => delete f.dataset.submitting);
+      document.querySelectorAll('[aria-busy="true"]').forEach((b) => setBusy(b, false));
+    });
+  }
+
+  /* ----- Theme ------------------------------------------------------------ */
+  function initTheme() {
+    const root = document.documentElement;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = () => {
+      const theme = root.dataset.theme;
+      const next = theme === 'dark' ? 'light' : 'dark';
+      document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
+        button.setAttribute('aria-label', `Colour theme: ${theme}. Switch to ${next}`);
+        const label = button.querySelector('[data-theme-label]');
+        if (label) label.textContent = theme === 'dark' ? 'Dark' : 'Light';
+      });
+    };
+    const apply = (theme, save) => {
+      root.dataset.theme = theme;
+      if (save) {
+        try { localStorage.setItem('nordvale-theme', theme); } catch (e) { /* ignore */ }
+      }
+      update();
+      document.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
+    };
+    document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
+      button.addEventListener('click', () => apply(root.dataset.theme === 'dark' ? 'light' : 'dark', true));
+    });
+    // Follow the system setting until the person picks a theme themselves.
+    media.addEventListener?.('change', (e) => {
+      let saved = null;
+      try { saved = localStorage.getItem('nordvale-theme'); } catch (err) { /* ignore */ }
+      if (!saved) apply(e.matches ? 'dark' : 'light', false);
+    });
+    update();
+  }
+
+  /* ----- Disclosure menus (mobile nav, user menu, admin drawer) ----------- */
+  function disclosure({ button, panel, openClass = null, onToggle = null }) {
+    if (!button || !panel) return null;
+    const isOpen = () => button.getAttribute('aria-expanded') === 'true';
+    const set = (open) => {
+      button.setAttribute('aria-expanded', String(open));
+      if (openClass) panel.classList.toggle(openClass, open);
+      else panel.hidden = !open;
+      onToggle?.(open);
+    };
+    button.addEventListener('click', (event) => { event.stopPropagation(); set(!isOpen()); });
+    document.addEventListener('click', (event) => {
+      if (isOpen() && !panel.contains(event.target) && !button.contains(event.target)) set(false);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && isOpen()) { set(false); button.focus(); }
+    });
+    return { set, isOpen };
+  }
+
+  function initMenus() {
+    disclosure({ button: document.querySelector('[data-nav-toggle]'), panel: document.querySelector('[data-nav]'), openClass: 'is-open' });
+    document.querySelectorAll('[data-menu]').forEach((menu) => {
+      disclosure({ button: menu.querySelector('[data-menu-button]'), panel: menu.querySelector('[data-menu-panel]') });
+    });
+    const scrim = document.querySelector('[data-admin-scrim]');
+    disclosure({
+      button: document.querySelector('[data-admin-menu]'),
+      panel: document.querySelector('[data-admin-sidebar]'),
+      openClass: 'is-open',
+      onToggle: (open) => { if (scrim) scrim.hidden = !open; },
+    });
+  }
+
+  /* ----- Reveal on scroll ------------------------------------------------- */
+  function initReveal() {
+    const items = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      items.forEach((el) => el.classList.add('is-visible'));
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -40px 0px' });
+    items.forEach((el) => observer.observe(el));
+  }
+
+  /* ----- Dates ------------------------------------------------------------ */
+  /** YYYY-MM-DD in the visitor's own time zone (toISOString() would use UTC). */
+  function localDate(offsetDays = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  /** <input type="date" data-min="today|tomorrow"> and data-pair-start / data-pair-end keep return after pick-up. */
+  function initDateInputs() {
+    document.querySelectorAll('input[type="date"][data-min]').forEach((input) => {
+      input.min = localDate(input.dataset.min === 'tomorrow' ? 1 : 0);
+    });
+    document.querySelectorAll('[data-date-pair]').forEach((scope) => {
+      const start = scope.querySelector('[data-pair-start]');
+      const end = scope.querySelector('[data-pair-end]');
+      if (!start || !end) return;
+      const sync = () => {
+        if (!start.value) return;
+        const next = new Date(`${start.value}T00:00:00`);
+        next.setDate(next.getDate() + 1);
+        const min = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+        end.min = min;
+        if (end.value && end.value < min) end.value = min;
+      };
+      start.addEventListener('change', sync);
+      sync();
+    });
+  }
+
+  /* ----- Character counters ----------------------------------------------- */
+  function initCounters() {
+    document.querySelectorAll('[data-counter][maxlength]').forEach((control) => {
+      const max = Number(control.getAttribute('maxlength'));
+      const counter = document.createElement('span');
+      counter.className = 'field__counter';
+      counter.setAttribute('aria-live', 'polite');
+      control.insertAdjacentElement('afterend', counter);
+      const update = () => {
+        const length = control.value.length;
+        counter.textContent = `${length} / ${max}`;
+        counter.classList.toggle('is-over', length >= max);
+      };
+      control.addEventListener('input', update);
+      control.closest('form')?.addEventListener('reset', () => setTimeout(update, 0));
+      update();
+    });
+  }
+
+  /* ----- Tabs ------------------------------------------------------------- */
+  /** Progressive tabs: without JavaScript every panel is visible. */
+  function initTabs() {
+    document.querySelectorAll('[data-tabs]').forEach((tablist) => {
+      const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+      const select = (tab, focus = false) => {
+        tabs.forEach((t) => {
+          const selected = t === tab;
+          t.setAttribute('aria-selected', String(selected));
+          t.tabIndex = selected ? 0 : -1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+        });
+        if (focus) tab.focus();
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', tab.dataset.tab);
+        history.replaceState(null, '', url);
+      };
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', (event) => { event.preventDefault(); select(tab); });
+        tab.addEventListener('keydown', (event) => {
+          const moves = { ArrowRight: 1, ArrowLeft: -1 };
+          if (event.key in moves) {
+            event.preventDefault();
+            select(tabs[(index + moves[event.key] + tabs.length) % tabs.length], true);
+          }
+        });
+      });
+      select(tabs.find((t) => t.getAttribute('aria-selected') === 'true') || tabs[0]);
+    });
+  }
+
+  /* ----- Password strength + matching (sign-up and password change) ------- */
+  function initPasswordFields() {
+    document.querySelectorAll('[data-password-meter]').forEach((meter) => {
+      const input = document.getElementById(meter.dataset.passwordMeter);
+      const bar = meter.querySelector('span');
+      input?.addEventListener('input', () => {
+        const v = input.value;
+        const score = [v.length >= 8, /[A-Za-z]/.test(v), /\d/.test(v), /[^A-Za-z0-9]/.test(v) || v.length >= 12].filter(Boolean).length;
+        bar.style.width = `${score * 25}%`;
+        bar.dataset.level = String(score);
+      });
+    });
+  }
+
+  /* ----- Simple show/hide toggles: <button data-toggle aria-controls="id"> */
+  function initToggles() {
+    document.querySelectorAll('[data-toggle]').forEach((button) => {
+      const target = document.getElementById(button.getAttribute('aria-controls'));
+      button.addEventListener('click', () => {
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(open));
+        target?.classList.toggle('is-open', open);
+      });
+    });
+  }
+
+  /* ----- Auto-submit filters (e.g. sort dropdown) ------------------------- */
+  function initAutoSubmit() {
+    document.querySelectorAll('[data-autosubmit]').forEach((control) => {
+      control.addEventListener('change', () => control.form?.requestSubmit());
+    });
+    document.querySelectorAll('[data-print]').forEach((button) => button.addEventListener('click', () => window.print()));
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initToasts();
+    initTheme();
+    initMenus();
+    initConfirmForms();
+    initSubmitLoading();
+    initReveal();
+    initDateInputs();
+    initCounters();
+    initTabs();
+    initPasswordFields();
+    initAutoSubmit();
+    initToggles();
+  });
+
+  return { fetchJson, toast, reportError, confirmAction, confirmOptions, setBusy, showFieldErrors, escapeHtml, icon, localDate };
+})();
