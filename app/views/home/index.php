@@ -1,169 +1,134 @@
-<?php if (!Auth::check()): ?>
-<section class="hero-minimal">
-    <div class="hero-media" aria-hidden="true">
-        <img src="<?= asset('images/hero-nordic-car.svg') ?>" alt="">
-    </div>
-    <div class="nv-container hero-content reveal">
-        <p class="eyebrow">Premium car rental platform</p>
-        <h1>Luxury mobility, reserved with quiet precision.</h1>
-        <p class="hero-copy"><?= BRAND_TAGLINE ?> Browse a curated fleet, place secure bookings, receive invoices, and manage every rental from a refined digital experience.</p>
-        <div class="action-row">
-            <a class="nv-btn nv-btn-primary" href="<?= url('/cars') ?>">Explore the fleet</a>
-            <a class="nv-btn nv-btn-secondary" href="<?= url('/register') ?>">Create account</a>
-        </div>
-    </div>
-    <div class="hero-strip nv-container" aria-label="Service highlights">
-        <div><span>01</span><strong>Curated Fleet</strong></div>
-        <div><span>02</span><strong>Digital Invoice</strong></div>
-        <div><span>03</span><strong>Secure Payment</strong></div>
-        <div><span>04</span><strong>Member History</strong></div>
-    </div>
-</section>
-
-<section class="nv-section">
-    <div class="nv-container split-section">
-        <div class="section-kicker reveal">
-            <p class="eyebrow">Brand identity</p>
-            <h2>Nordvale Drive</h2>
-        </div>
-        <div class="section-copy reveal">
-            <p>Nordvale Drive is built around Scandinavian restraint: generous whitespace, structured typography, calm motion, and premium automotive imagery. The interface avoids neon, heavy gradients, and template-style blocks, focusing instead on confident product presentation and smooth booking flow.</p>
-        </div>
-    </div>
-</section>
-
-<section class="nv-section section-muted">
-    <div class="nv-container">
-        <div class="section-head reveal">
-            <p class="eyebrow">Why choose us</p>
-            <h2>Everything feels simple, because the system handles the complexity.</h2>
-        </div>
-        <div class="feature-row">
-            <article class="quiet-card reveal"><span>Secure</span><h3>Protected access</h3><p>Role-based sessions, hashed passwords, CSRF protection, validation, and prepared database queries.</p></article>
-            <article class="quiet-card reveal"><span>Fast</span><h3>Clear rental flow</h3><p>Members browse cars, select rental dates, receive invoice details, finalize payment, and view history.</p></article>
-            <article class="quiet-card reveal"><span>Managed</span><h3>Admin control</h3><p>Admins manage the fleet, members, order history, blog moderation, and dashboard analytics.</p></article>
-        </div>
-    </div>
-</section>
-
-<section class="nv-section">
-    <div class="nv-container">
-        <div class="section-head section-head-row reveal">
-            <div>
-                <p class="eyebrow">Fleet categories</p>
-                <h2>Choose by journey, not by clutter.</h2>
-            </div>
-            <a class="text-link" href="<?= url('/cars') ?>">View full fleet</a>
-        </div>
-        <div class="category-pills reveal">
-            <?php foreach ($types as $type): ?>
-                <a href="<?= url('/cars?type=' . urlencode($type)) ?>"><?= e($type) ?></a>
-            <?php endforeach; ?>
-        </div>
-    </div>
-</section>
-
-<section class="nv-section section-muted">
-    <div class="nv-container">
-        <div class="section-head section-head-row reveal">
-            <div>
-                <p class="eyebrow">Selected cars</p>
-                <h2>Featured vehicles, presented with purpose.</h2>
-            </div>
-            <a class="nv-btn nv-btn-secondary" href="<?= url('/cars') ?>">Browse all cars</a>
-        </div>
-        <div class="fleet-grid">
-            <?php foreach (array_slice($featuredCars, 0, 3) as $car): ?>
-                <article class="fleet-card reveal">
-                    <a href="<?= url('/cars/' . $car['id']) ?>" class="fleet-image-link">
-                        <img src="<?= car_image($car) ?>" alt="<?= e($car['name']) ?>">
-                    </a>
-                    <div class="fleet-card-body">
-                        <div class="fleet-meta"><span><?= e($car['type']) ?></span><span><?= e(ucfirst($car['availability_status'])) ?></span></div>
-                        <h3><?= e($car['name']) ?></h3>
-                        <p><?= e($car['model']) ?></p>
-                        <div class="fleet-bottom"><strong><?= money($car['price_per_day']) ?><small>/day</small></strong><a href="<?= url('/cars/' . $car['id']) ?>">Details</a></div>
-                    </div>
-                </article>
-            <?php endforeach; ?>
-        </div>
-    </div>
-</section>
-
-<section class="nv-section">
-    <div class="nv-container stats-band reveal">
-        <div><strong data-counter="1200">0</strong><span>completed rentals</span></div>
-        <div><strong data-counter="98">0</strong><span>success rate</span></div>
-        <div><strong data-counter="24">0</strong><span>hour support</span></div>
-        <div><strong data-counter="6">0</strong><span>fleet categories</span></div>
-    </div>
-</section>
-
-<section class="nv-section section-muted">
-    <div class="nv-container split-section premium-experience">
-        <div class="experience-image reveal"><img src="<?= asset('images/interior-lounge.svg') ?>" alt="Premium vehicle interior"></div>
-        <div class="reveal">
-            <p class="eyebrow">Premium experience</p>
-            <h2>Designed for business travel, events, family trips, and VIP movement.</h2>
-            <p class="muted-large">Every page keeps the user focused on one clear action. The visual system uses a calm luxury palette, low-noise cards, subtle shadows, and polished micro-interactions.</p>
-            <a class="nv-btn nv-btn-primary" href="<?= url('/register') ?>">Start reservation</a>
-        </div>
-    </div>
-</section>
-
-<section class="nv-section">
-    <div class="nv-container">
-        <div class="section-head reveal"><p class="eyebrow">Client trust</p><h2>Quiet confidence from booking to return.</h2></div>
-        <div class="testimonial-grid">
-            <article class="testimonial-card reveal"><img src="<?= asset('images/avatar-1.svg') ?>" alt="Client"><p>“The booking flow felt premium and simple. Invoice and payment confirmation were clear.”</p><strong>Mahin R.</strong><span>Business traveller</span></article>
-            <article class="testimonial-card reveal"><img src="<?= asset('images/avatar-2.svg') ?>" alt="Client"><p>“The dashboard is clean. Managing cars, users, and orders feels like a real product.”</p><strong>Nadia S.</strong><span>Fleet manager</span></article>
-            <article class="testimonial-card reveal"><img src="<?= asset('images/avatar-3.svg') ?>" alt="Client"><p>“The interface is elegant, responsive, and much better than a typical student project.”</p><strong>Rafi K.</strong><span>Member</span></article>
-        </div>
-    </div>
-</section>
-<?php else: ?>
-<section class="member-hero">
-    <div class="nv-container member-hero-grid reveal">
+<?php
+/** @var array $featuredCars  @var array $typeCounts */
+$typeLabels = ['Private car' => 'Sedans', 'SUV' => 'SUVs', 'Microbus' => 'Microbuses', 'Pick-up' => 'Pick-ups', 'Luxury car' => 'Luxury'];
+$typeNotes = [
+    'Private car' => 'City errands, office days, airport runs',
+    'SUV' => 'Highways, family trips, rough roads',
+    'Microbus' => 'Groups of 7 to 12 with luggage',
+    'Pick-up' => 'Moving goods and event equipment',
+    'Luxury car' => 'Weddings and VIP guests',
+];
+?>
+<section class="hero">
+    <div class="container hero__grid">
         <div>
-            <p class="eyebrow">Welcome back</p>
-            <h1><?= e(Auth::name()) ?>, your next drive is ready.</h1>
-            <p class="hero-copy">Browse categories, review featured vehicles, manage your profile, and continue your premium rental journey.</p>
-            <div class="action-row">
-                <a class="nv-btn nv-btn-primary" href="<?= url('/cars') ?>">Reserve a car</a>
-                <a class="nv-btn nv-btn-secondary" href="<?= url('/profile') ?>">View profile</a>
-                <?php if (Auth::isAdmin()): ?><a class="nv-btn nv-btn-secondary" href="<?= url('/admin/dashboard') ?>">Admin dashboard</a><?php endif; ?>
+            <p class="eyebrow">Car rental in Dhaka</p>
+            <h1 class="display">The right car for the trip, booked in a few minutes.</h1>
+            <p class="lead">Choose from sedans, SUVs, microbuses and pick-ups. See which days are free, get your invoice straight away and pay with bKash, Nagad, card or cash.</p>
+
+            <form class="search-card" method="GET" action="<?= e(url('/cars')) ?>" role="search" aria-label="Find a car" data-date-pair>
+                <div class="search-card__grid">
+                    <div class="field">
+                        <label class="field__label" for="search-start">Pick-up date</label>
+                        <input class="input" type="date" id="search-start" name="start" data-min="today" data-pair-start min="<?= e(date('Y-m-d')) ?>">
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="search-end">Return date</label>
+                        <input class="input" type="date" id="search-end" name="end" data-min="tomorrow" data-pair-end min="<?= e(date('Y-m-d', strtotime('+1 day'))) ?>">
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="search-type">Car type</label>
+                        <select class="select" id="search-type" name="type">
+                            <option value="">Any type</option>
+                            <?php foreach (Car::TYPES as $type): ?>
+                                <option value="<?= e($type) ?>"><?= e($typeLabels[$type] ?? $type) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <button class="btn btn--primary" type="submit"><?= icon('search') ?><span>Find a car</span></button>
+                </div>
+            </form>
+
+            <ul class="hero__points">
+                <li><?= icon('check') ?> Daily price shown up front</li>
+                <li><?= icon('check') ?> Cancel free before you pay</li>
+                <li><?= icon('check') ?> Only free dates can be booked</li>
+            </ul>
+        </div>
+        <svg class="hero__art" viewBox="0 0 320 200" role="img" aria-label="Line drawing of a sedan"><use href="<?= e(asset('cars.svg')) ?>#car-luxury"></use></svg>
+    </div>
+</section>
+
+<section class="section section--alt" aria-labelledby="featured-title">
+    <div class="container">
+        <div class="section-head">
+            <div>
+                <h2 class="display" id="featured-title">Popular right now</h2>
+                <p>The cars our customers book most often.</p>
             </div>
+            <a class="btn btn--secondary" href="<?= e(url('/cars')) ?>">See all cars <?= icon('arrow-right', 'icon--sm') ?></a>
         </div>
-        <img src="<?= asset('images/hero-nordic-car.svg') ?>" alt="Nordvale fleet">
-    </div>
-</section>
-
-<section class="nv-section">
-    <div class="nv-container">
-        <div class="section-head section-head-row reveal"><div><p class="eyebrow">Categories</p><h2>Find the right class.</h2></div><a class="text-link" href="<?= url('/cars') ?>">All vehicles</a></div>
-        <div class="category-grid">
-            <?php foreach ($types as $type): ?>
-                <a class="category-card reveal" href="<?= url('/cars?type=' . urlencode($type)) ?>"><span><?= e(substr($type, 0, 1)) ?></span><h3><?= e($type) ?></h3><p>Explore available <?= e(strtolower($type)) ?> listings.</p></a>
-            <?php endforeach; ?>
-        </div>
-    </div>
-</section>
-
-<section class="nv-section section-muted">
-    <div class="nv-container">
-        <div class="section-head section-head-row reveal"><div><p class="eyebrow">Featured fleet</p><h2>Recommended for you.</h2></div><a class="nv-btn nv-btn-secondary" href="<?= url('/cars') ?>">View all</a></div>
         <div class="fleet-grid">
             <?php foreach ($featuredCars as $car): ?>
-                <article class="fleet-card reveal">
-                    <a href="<?= url('/cars/' . $car['id']) ?>" class="fleet-image-link"><img src="<?= car_image($car) ?>" alt="<?= e($car['name']) ?>"></a>
-                    <div class="fleet-card-body">
-                        <div class="fleet-meta"><span><?= e($car['type']) ?></span><span><?= e(ucfirst($car['availability_status'])) ?></span></div>
-                        <h3><?= e($car['name']) ?></h3><p><?= e($car['model']) ?></p>
-                        <div class="fleet-bottom"><strong><?= money($car['price_per_day']) ?><small>/day</small></strong><a href="<?= url('/cars/' . $car['id']) ?>">Details</a></div>
-                    </div>
-                </article>
+                <?php partial('fleet-card', ['car' => $car]); ?>
+            <?php endforeach; ?>
+            <?php if (!$featuredCars): ?>
+                <?php partial('empty-state', ['icon' => 'car', 'title' => 'No cars available yet', 'text' => 'New cars are added regularly. Please check back soon.']); ?>
+            <?php endif; ?>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="how-it-works" aria-labelledby="how-title">
+    <div class="container">
+        <div class="section-head">
+            <div>
+                <h2 class="display" id="how-title">How it works</h2>
+                <p>Three steps from browsing to driving away.</p>
+            </div>
+        </div>
+        <ol class="steps-grid">
+            <li class="how-step reveal">
+                <span class="how-step__icon"><?= icon('calendar', 'icon--lg') ?></span>
+                <h3>Pick a car and dates</h3>
+                <p>Filter by type and price. The calendar on every car shows which days are already taken.</p>
+            </li>
+            <li class="how-step reveal">
+                <span class="how-step__icon"><?= icon('receipt', 'icon--lg') ?></span>
+                <h3>Check your invoice</h3>
+                <p>You get an invoice with the full price at once. Nothing is charged yet, and you can still cancel.</p>
+            </li>
+            <li class="how-step reveal">
+                <span class="how-step__icon"><?= icon('key', 'icon--lg') ?></span>
+                <h3>Pay and pick up</h3>
+                <p>Pay by bKash, Nagad, card or bank transfer, or choose cash on delivery. Your booking is then confirmed.</p>
+            </li>
+        </ol>
+    </div>
+</section>
+
+<section class="section section--alt" aria-labelledby="types-title">
+    <div class="container">
+        <div class="section-head">
+            <div>
+                <h2 class="display" id="types-title">Browse by car type</h2>
+                <p>Not sure what you need? Start from the kind of trip.</p>
+            </div>
+        </div>
+        <div class="category-grid">
+            <?php foreach ($typeCounts as $type => $count): ?>
+                <a class="category-card" href="<?= e(url('/cars?type=' . urlencode($type))) ?>">
+                    <?php partial('car-media', ['car' => ['type' => $type, 'name' => $typeLabels[$type] ?? $type]]); ?>
+                    <strong><?= e($typeLabels[$type] ?? $type) ?></strong>
+                    <span><?= e($typeNotes[$type] ?? '') ?></span>
+                    <span><?= e(plural($count, 'car')) ?></span>
+                </a>
             <?php endforeach; ?>
         </div>
     </div>
 </section>
-<?php endif; ?>
+
+<section class="section">
+    <div class="container">
+        <div class="cta-band">
+            <div>
+                <h2 class="display">Need a car this week?</h2>
+                <p>Create a free account and book in a few minutes.</p>
+            </div>
+            <div class="cluster">
+                <a class="btn btn--primary btn--lg" href="<?= e(url('/cars')) ?>">Browse the fleet</a>
+                <?php if (!Auth::check()): ?><a class="btn btn--secondary btn--lg" href="<?= e(url('/register')) ?>">Create account</a><?php endif; ?>
+            </div>
+        </div>
+    </div>
+</section>
