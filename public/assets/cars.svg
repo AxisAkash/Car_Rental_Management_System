@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<!-- Nordvale car line illustrations, transparent background.
+     Lines use the stroke colour of the page (CSS "color"), small details use the inherited fill (brass accent).
+     Used when a car has no uploaded photo. -->
+<symbol id="car-sedan" viewBox="0 0 320 200">
+  <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor">
+    <path d="M28 146V128q2-12 18-16l46-6 36-28q8-6 20-6h58q12 0 22 8l28 24 26 6q12 4 12 16v20H268a26 26 0 0 0-52 0H104a26 26 0 0 0-52 0z"/>
+    <path d="M106 104l28-22q4-3 10-3h28v25zM180 79h24q8 0 14 5l22 20h-60z"/>
+    <path d="M176 108v34M150 116h12M204 116h12"/>
+    <circle cx="78" cy="148" r="20"/><circle cx="242" cy="148" r="20"/>
+    <path d="M14 172h292" stroke-opacity=".35"/>
+  </g>
+  <rect x="280" y="116" width="12" height="6" rx="3"/><rect x="30" y="120" width="8" height="6" rx="3" fill-opacity=".6"/>
+  <circle cx="78" cy="148" r="7"/><circle cx="242" cy="148" r="7"/>
+</symbol>
+<symbol id="car-suv" viewBox="0 0 320 200">
+  <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor">
+    <path d="M24 146V112q0-12 12-14l34-4 26-32q4-4 12-4h120q8 0 12 6l22 30 24 6q10 4 10 16v30H266a26 26 0 0 0-52 0H106a26 26 0 0 0-52 0z"/>
+    <path d="M102 92l12-24h46v24zM168 68h54q6 0 10 6l12 18h-76z"/>
+    <path d="M110 52h110M164 96v46M142 106h12M190 106h12"/>
+    <circle cx="80" cy="148" r="22"/><circle cx="240" cy="148" r="22"/>
+    <path d="M12 172h296" stroke-opacity=".35"/>
+  </g>
+  <rect x="282" y="104" width="12" height="8" rx="3"/><rect x="26" y="106" width="8" height="8" rx="3" fill-opacity=".6"/>
+  <circle cx="80" cy="148" r="8"/><circle cx="240" cy="148" r="8"/>
+</symbol>
+<symbol id="car-microbus" viewBox="0 0 320 200">
+  <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor">
+    <path d="M24 146V70q0-18 18-20h190q16 0 26 12l30 42q8 6 8 18v24H272a26 26 0 0 0-52 0H104a26 26 0 0 0-52 0z"/>
+    <rect x="40" y="62" width="50" height="30" rx="4"/><rect x="98" y="62" width="50" height="30" rx="4"/><rect x="156" y="62" width="50" height="30" rx="4"/>
+    <path d="M214 62h20q8 0 14 8l20 28h-54z"/>
+    <path d="M152 100v42M210 100v42M128 112h14"/>
+    <circle cx="78" cy="148" r="20"/><circle cx="246" cy="148" r="20"/>
+    <path d="M12 172h296" stroke-opacity=".35"/>
+  </g>
+  <rect x="282" y="110" width="10" height="8" rx="3"/><rect x="26" y="104" width="8" height="10" rx="3" fill-opacity=".6"/>
+  <circle cx="78" cy="148" r="7"/><circle cx="246" cy="148" r="7"/>
+</symbol>
+<symbol id="car-pickup" viewBox="0 0 320 200">
+  <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor">
+    <path d="M20 146V100h130V70q0-8 8-8h58q8 0 14 8l24 32 30 6q12 4 12 16v22H268a26 26 0 0 0-52 0H106a26 26 0 0 0-52 0z"/>
+    <path d="M160 70h52q6 0 10 6l16 24h-78z"/>
+    <path d="M20 112h130M200 104v38M176 112h12M36 100v12M134 100v12"/>
+    <circle cx="80" cy="148" r="20"/><circle cx="242" cy="148" r="20"/>
+    <path d="M10 172h300" stroke-opacity=".35"/>
+  </g>
+  <rect x="282" y="114" width="12" height="7" rx="3"/><rect x="22" y="116" width="7" height="10" rx="3" fill-opacity=".6"/>
+  <circle cx="80" cy="148" r="7"/><circle cx="242" cy="148" r="7"/>
+</symbol>
+<symbol id="car-luxury" viewBox="0 0 320 200">
+  <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor">
+    <path d="M22 146v-16q2-12 18-16l56-8 40-26q10-6 24-6h54q12 0 22 8l26 22 28 6q10 4 10 16v20H274a26 26 0 0 0-52 0H104a26 26 0 0 0-52 0z"/>
+    <path d="M110 104l30-20q6-4 14-4h30v24zM192 80h20q8 0 16 6l18 18h-54z"/>
+    <path d="M188 108v32M164 116h12M212 116h12"/>
+    <circle cx="78" cy="148" r="20"/><circle cx="248" cy="148" r="20"/>
+    <path d="M10 172h300" stroke-opacity=".35"/>
+  </g>
+  <rect x="40" y="122" width="250" height="3" rx="1.5" fill-opacity=".7"/>
+  <rect x="284" y="114" width="12" height="5" rx="2.5"/>
+  <circle cx="78" cy="148" r="7"/><circle cx="248" cy="148" r="7"/>
+</symbol>
+</svg>
