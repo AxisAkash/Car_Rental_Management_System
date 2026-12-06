@@ -108,6 +108,20 @@ class AuthController extends Controller
         $attempts->clear($email, $ip);
         Auth::login($user, $remember);
         Session::flash('success', 'Welcome back, ' . $user['name'] . '.');
+        $this->redirectAfterLogin($user);
+    }
+
+    /** Back to the page that asked for a login, or to the home page / dashboard. */
+    private function redirectAfterLogin(array $user): never
+    {
+        $intended = (string) Session::get('intended', '');
+        Session::forget('intended');
+        // Only follow local paths ("/cars/3/order"), never "//evil.example".
+        $isLocal = str_starts_with($intended, '/') && !str_starts_with($intended, '//');
+        $isAdminPage = str_starts_with($intended, '/admin');
+        if ($isLocal && ($user['role'] === 'admin' || !$isAdminPage)) {
+            redirect($intended);
+        }
         redirect($user['role'] === 'admin' ? '/admin/dashboard' : '/');
     }
 
@@ -128,7 +142,7 @@ class AuthController extends Controller
 
         Auth::login($user);
         Session::flash('success', 'You are exploring the ' . $user['role'] . ' demo. Some destructive actions are disabled.');
-        redirect($user['role'] === 'admin' ? '/admin/dashboard' : '/');
+        $this->redirectAfterLogin($user);
     }
 
     public function logout(): void

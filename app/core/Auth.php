@@ -125,6 +125,10 @@ class Auth
     public static function requireLogin(): void
     {
         if (!self::check()) {
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && !Request::wantsJson()) {
+                // Remember where they were going, so login can send them back there.
+                Session::set('intended', Request::path() . (empty($_GET) ? '' : '?' . http_build_query($_GET)));
+            }
             if (Request::wantsJson()) {
                 throw new HttpException(401, 'Your session has expired. Please log in again.');
             }

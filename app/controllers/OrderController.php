@@ -75,6 +75,7 @@ class OrderController extends Controller
             'errors' => $errors,
             'old' => $old,
             'bookedRanges' => (new Order())->bookedRanges((int) $car['id']),
+            'scripts' => ['booking'],
         ]);
     }
 
@@ -126,7 +127,7 @@ class OrderController extends Controller
             Session::flash('error', 'This booking is not waiting for payment.');
             redirect('/orders/' . $order['id'] . '/invoice');
         }
-        $this->view('orders/payment', ['title' => 'Payment', 'order' => $order, 'errors' => [], 'old' => []]);
+        $this->view('orders/payment', ['title' => 'Payment', 'order' => $order, 'errors' => [], 'old' => [], 'scripts' => ['booking']]);
     }
 
     public function pay(string $id): void
@@ -145,6 +146,7 @@ class OrderController extends Controller
                 'order' => $order,
                 'errors' => $errors,
                 'old' => ['payment_method' => $method, 'transaction_id' => $transactionId],
+                'scripts' => ['booking'],
             ]);
             return;
         }
