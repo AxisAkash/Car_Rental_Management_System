@@ -1,97 +1,127 @@
+<?php
+/** Site layout for public, member and auth pages. $pageType: 'marketing' (editorial) or 'app' (compact). */
+$pageType = $pageType ?? 'app';
+$user = Auth::user();
+?>
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="<?= e(Csrf::token()) ?>">
-    <meta name="theme-color" content="#0b0d10">
-    <title><?= e($title ?? APP_NAME) ?> | <?= APP_NAME ?></title>
-    <script>
-        (function () {
-            const saved = localStorage.getItem('nordvale-theme') || 'dark';
-            document.documentElement.setAttribute('data-theme', saved);
-        })();
-    </script>
-    <link rel="icon" href="<?= asset('images/nordvale-favicon.svg') ?>" type="image/svg+xml">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= asset('css/style.css') ?>">
+<?php require app_path('views/partials/head.php'); ?>
 </head>
-<body data-base-url="<?= url('/') ?>">
-<nav class="nv-navbar" data-navbar>
-    <div class="nv-container nv-nav-inner">
-        <a class="nv-brand" href="<?= url('/') ?>" aria-label="<?= APP_NAME ?> home">
-            <img src="<?= asset('images/nordvale-logo.svg') ?>" alt="<?= APP_NAME ?> logo" class="nv-brand-mark">
-            <span class="nv-brand-text"><?= APP_NAME ?></span>
+<body class="page-<?= e($pageType) ?>">
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+    <div class="container site-header__inner">
+        <a class="brand" href="<?= e(url('/')) ?>">
+            <img class="brand__mark" src="<?= e(asset('images/nordvale-logo.svg')) ?>" alt="" width="32" height="32">
+            <span><?= e(APP_NAME) ?></span>
         </a>
 
-        <button class="nv-menu-toggle" type="button" data-menu-toggle aria-label="Open menu">
-            <span></span><span></span>
-        </button>
-
-        <div class="nv-nav-links" data-nav-menu>
-            <a class="nv-link" href="<?= url('/') ?>">Home</a>
-            <a class="nv-link" href="<?= url('/cars') ?>">Fleet</a>
-            <a class="nv-link" href="<?= url('/blog') ?>">Stories</a>
-            <?php if (Auth::check()): ?>
-                <?php if (Auth::isAdmin()): ?>
-                    <a class="nv-link" href="<?= url('/admin/dashboard') ?>">Dashboard</a>
-                <?php endif; ?>
-                <a class="nv-link" href="<?= url('/profile') ?>">Profile</a>
-                <form method="POST" action="<?= url('/logout') ?>" class="inline-form"><?= Csrf::field() ?><button class="nv-btn nv-btn-ghost nv-btn-small" type="submit">Log out</button></form>
-            <?php else: ?>
-                <a class="nv-link" href="<?= url('/login') ?>">Login</a>
-                <a class="nv-btn nv-btn-primary nv-btn-small" href="<?= url('/register') ?>">Join Now</a>
+        <nav class="site-nav" id="site-nav" aria-label="Main" data-nav>
+            <a class="site-nav__link" href="<?= e(url('/cars')) ?>" <?= is_current('/cars') ? 'aria-current="page"' : '' ?>>Fleet</a>
+            <a class="site-nav__link" href="<?= e(url('/#how-it-works')) ?>">How it works</a>
+            <a class="site-nav__link" href="<?= e(url('/blog')) ?>" <?= is_current('/blog') ? 'aria-current="page"' : '' ?>>Stories</a>
+            <?php if (Auth::isAdmin()): ?>
+                <a class="site-nav__link" href="<?= e(url('/admin/dashboard')) ?>">Admin</a>
             <?php endif; ?>
-            <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle dark and light mode">
-                <span class="theme-toggle-dot"></span>
-                <span class="theme-toggle-text">Theme</span>
+            <div class="site-nav__extra">
+                <?php if (!Auth::check()): ?>
+                    <a class="btn btn--secondary" href="<?= e(url('/login')) ?>">Log in</a>
+                    <a class="btn btn--primary" href="<?= e(url('/register')) ?>">Create account</a>
+                <?php endif; ?>
+            </div>
+        </nav>
+
+        <div class="site-header__actions">
+            <button class="btn btn--ghost btn--sm theme-toggle" type="button" data-theme-toggle aria-label="Switch colour theme">
+                <?= icon('sun', 'theme-toggle__icon--light') ?><?= icon('moon', 'theme-toggle__icon--dark') ?>
+                <span class="theme-toggle__label" data-theme-label>Theme</span>
+            </button>
+
+            <?php if ($user): ?>
+                <div class="user-menu" data-menu>
+                    <button class="user-menu__button" type="button" aria-expanded="false" aria-controls="user-menu" aria-haspopup="true" data-menu-button>
+                        <span class="avatar" aria-hidden="true">
+                            <?php if (!empty($user['profile_picture'])): ?><img src="<?= e(image_url($user['profile_picture'])) ?>" alt=""><?php else: ?><?= e(initials($user['name'])) ?><?php endif; ?>
+                        </span>
+                        <span class="user-menu__name"><?= e($user['name']) ?></span>
+                        <?= icon('chevron-down', 'icon--sm') ?>
+                    </button>
+                    <div class="menu" id="user-menu" hidden data-menu-panel>
+                        <div class="menu__header"><strong><?= e($user['name']) ?></strong><span><?= e($user['email']) ?></span></div>
+                        <?php if (Auth::isAdmin()): ?>
+                            <a class="menu__item" href="<?= e(url('/admin/dashboard')) ?>"><?= icon('grid') ?>Admin dashboard</a>
+                        <?php endif; ?>
+                        <a class="menu__item" href="<?= e(url('/profile')) ?>"><?= icon('user') ?>My account</a>
+                        <?php if (Auth::isMember()): ?>
+                            <a class="menu__item" href="<?= e(url('/profile?tab=bookings')) ?>"><?= icon('calendar') ?>My bookings</a>
+                        <?php endif; ?>
+                        <form method="POST" action="<?= e(url('/logout')) ?>">
+                            <?= Csrf::field() ?>
+                            <button class="menu__item" type="submit"><?= icon('log-out') ?>Log out</button>
+                        </form>
+                    </div>
+                </div>
+            <?php else: ?>
+                <div class="cluster site-header__guest">
+                    <a class="btn btn--ghost btn--sm" href="<?= e(url('/login')) ?>">Log in</a>
+                    <a class="btn btn--primary btn--sm" href="<?= e(url('/register')) ?>">Create account</a>
+                </div>
+            <?php endif; ?>
+
+            <button class="btn btn--ghost btn--icon nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+                <?= icon('menu') ?><span class="visually-hidden">Menu</span>
             </button>
         </div>
     </div>
-</nav>
+</header>
 
-<main class="nv-page">
-    <div class="nv-container flash-shell">
-        <?php require app_path('views/partials/flash.php'); ?>
-    </div>
-    <?= $content ?>
+<main id="main" tabindex="-1">
+<?= $content ?>
 </main>
 
-<footer class="nv-footer">
-    <div class="nv-container footer-grid">
-        <div class="footer-brand">
-            <a class="nv-brand footer-logo" href="<?= url('/') ?>">
-                <img src="<?= asset('images/nordvale-logo.svg') ?>" alt="<?= APP_NAME ?> logo" class="nv-brand-mark">
-                <span class="nv-brand-text"><?= APP_NAME ?></span>
-            </a>
-            <p><?= BRAND_TAGLINE ?></p>
+<footer class="site-footer">
+    <div class="container">
+        <div class="site-footer__grid">
+            <div>
+                <a class="brand" href="<?= e(url('/')) ?>"><img class="brand__mark" src="<?= e(asset('images/nordvale-logo.svg')) ?>" alt="" width="32" height="32"><span><?= e(APP_NAME) ?></span></a>
+                <p class="muted site-footer__tagline"><?= e(BRAND_TAGLINE) ?></p>
+            </div>
+            <div>
+                <h2>Rent</h2>
+                <ul>
+                    <li><a href="<?= e(url('/cars')) ?>">All cars</a></li>
+                    <?php foreach (['Private car' => 'Sedans', 'SUV' => 'SUVs', 'Microbus' => 'Microbuses', 'Pick-up' => 'Pick-ups'] as $type => $label): ?>
+                        <li><a href="<?= e(url('/cars?type=' . urlencode($type))) ?>"><?= e($label) ?></a></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+            <div>
+                <h2>Company</h2>
+                <ul>
+                    <li><a href="<?= e(url('/#how-it-works')) ?>">How it works</a></li>
+                    <li><a href="<?= e(url('/blog')) ?>">Customer stories</a></li>
+                    <li><a href="<?= e(url(Auth::check() ? '/profile' : '/login')) ?>"><?= Auth::check() ? 'My account' : 'Log in' ?></a></li>
+                </ul>
+            </div>
+            <div>
+                <h2>Contact</h2>
+                <ul class="site-footer__contact">
+                    <?php if (BRAND_PHONE !== ''): ?><li><?= icon('phone', 'icon--sm') ?><a href="tel:<?= e(preg_replace('/[^0-9+]/', '', BRAND_PHONE)) ?>"><?= e(BRAND_PHONE) ?></a></li><?php endif; ?>
+                    <?php if (BRAND_EMAIL !== ''): ?><li><?= icon('mail', 'icon--sm') ?><a href="mailto:<?= e(BRAND_EMAIL) ?>"><?= e(BRAND_EMAIL) ?></a></li><?php endif; ?>
+                    <li><?= icon('map-pin', 'icon--sm') ?><span><?= e(BRAND_ADDRESS) ?></span></li>
+                </ul>
+            </div>
         </div>
-        <div>
-            <h4>Platform</h4>
-            <a href="<?= url('/cars') ?>">Fleet</a>
-            <a href="<?= url('/blog') ?>">Stories</a>
-            <a href="<?= url('/login') ?>">Member Access</a>
+        <div class="site-footer__bottom">
+            <span>© <?= date('Y') ?> <?= e(APP_NAME) ?></span>
+            <span>Portfolio project: bookings are real, payments are simulated.</span>
         </div>
-        <div>
-            <h4>Services</h4>
-            <a href="<?= url('/cars?type=Private+car') ?>">Private car</a>
-            <a href="<?= url('/cars?type=SUV') ?>">Executive SUV</a>
-            <a href="<?= url('/cars?type=Microbus') ?>">Group mobility</a>
-        </div>
-        <div>
-            <h4>Concierge</h4>
-            <p><?= e(BRAND_EMAIL) ?><br><?= e(BRAND_PHONE) ?><br><?= e(BRAND_ADDRESS) ?></p>
-            <div class="social-row"><span>in</span><span>ig</span><span>x</span></div>
-        </div>
-    </div>
-    <div class="nv-container footer-bottom">
-        <span>© <?= date('Y') ?> <?= APP_NAME ?>. Premium rental management system.</span>
-        <span>Designed for clean automotive experiences.</span>
     </div>
 </footer>
 
-<script src="<?= asset('js/app.js') ?>"></script>
+<?php require app_path('views/partials/toasts.php'); ?>
+<?php require app_path('views/partials/confirm-dialog.php'); ?>
 </body>
 </html>
